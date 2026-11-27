@@ -1,0 +1,3 @@
+7ab1f3384b52b2b2791921ec4870f52fed5c084852d99c8c3603dc6491729e82  THACO-v24.5-Cognitive-OS.zip
+1847e92c129e99ea0a23f6ffbd74909913fc889f99142c1f6b7edd5f077a3582  THACO-v25.0-Neural-Intelligence-Research.zip
+84745a113f908877941e6ecbd1fedde92db0de52d4e34b79ae450f173d50e7cf  THACO-v25.1-Ruflo-Sensory-Research.zip
