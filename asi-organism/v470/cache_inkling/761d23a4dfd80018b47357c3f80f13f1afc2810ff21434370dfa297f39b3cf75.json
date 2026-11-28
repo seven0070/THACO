@@ -1,0 +1,10 @@
+{
+  "request_sha256": "761d23a4dfd80018b47357c3f80f13f1afc2810ff21434370dfa297f39b3cf75",
+  "model": "inkling-2-mini-uncensored",
+  "content": "MOCK_FRONTIER_ACK:e253a68ef51072bd",
+  "usage": {
+    "prompt_tokens": 40,
+    "completion_tokens": 1,
+    "total_tokens": 41
+  }
+}

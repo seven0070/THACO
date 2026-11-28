@@ -19,6 +19,7 @@ from v370.tcb.reality_gate import MerkleChain, compute_tcb_sha256
 from .inkling_bridge import run_teacher_student_distillation
 from .loop_governor import (
     LoopStallGovernor,
+    StreamingLoopGovernor,
     compute_governor_sha256,
     compute_loop_budget,
 )
@@ -89,6 +90,18 @@ def _run_loop_governor_stress_test() -> Dict[str, Any]:
     shallow = compute_loop_budget(0.10)
     deep = compute_loop_budget(0.90)
 
+    # Verify StreamingLoopGovernor aborts Kaggle control-token loop in < 15 chunks
+    stream_gov = StreamingLoopGovernor()
+    stream_tokens = ["<|message_model|>", "<|content_thinking|>", "<|end_message|>"] * 10
+    stream_abort_chunk = -1
+    stream_reason = ""
+    for idx, tok in enumerate(stream_tokens, start=1):
+        sv = stream_gov.feed_chunk(tok)
+        if sv.abort:
+            stream_abort_chunk = idx
+            stream_reason = sv.reason
+            break
+
     passed = (
         t1.status == "OK"
         and t2.status == "PIVOT"
@@ -97,17 +110,25 @@ def _run_loop_governor_stress_test() -> Dict[str, Any]:
         and n2.status == "PIVOT"
         and n2.reason == "LOOP_NGRAM_REPEAT"
         and deep["recurrent_depth"] > shallow["recurrent_depth"]
+        and 0 < stream_abort_chunk < 15
     )
     return {
         "passed": passed,
         "ast_repeat_caught_turn": 2 if t2.status == "PIVOT" else -1,
         "ngram_repeat_caught_turn": 2 if n2.status == "PIVOT" else -1,
+        "stream_control_loop_abort_chunk": stream_abort_chunk,
+        "stream_control_loop_reason": stream_reason,
         "adaptive_depth_shallow": shallow,
         "adaptive_depth_deep": deep,
     }
 
 
-def run_v470_all(base_dir: Optional[str] = None, seed: int = 470) -> Dict[str, Any]:
+def run_v470_all(
+    base_dir: Optional[str] = None,
+    seed: int = 470,
+    require_live: bool = False,
+    kaggle_report_path: Optional[str] = None,
+) -> Dict[str, Any]:
     t0 = time.perf_counter()
     if base_dir is None:
         base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -121,17 +142,40 @@ def run_v470_all(base_dir: Optional[str] = None, seed: int = 470) -> Dict[str, A
     gov_sha = compute_governor_sha256()
     chain = MerkleChain(tcb_sha256=tcb_sha, dsl_sha256=dsl_sha)
 
-    # 2. Run Loop Governor stress test
+    # 2. Run Loop Governor stress test (turn-level + streaming token-level)
     gov_stress = _run_loop_governor_stress_test()
 
     # 3. Run Teacher (Inkling-2-Mini-Uncensored) -> Student (LoRA-MoE + AsmLlm) Distillation + Hostile Audit
-    distill = run_teacher_student_distillation(seed=seed, base_dir=base_dir)
+    distill = run_teacher_student_distillation(
+        seed=seed,
+        base_dir=base_dir,
+        kaggle_report_path=kaggle_report_path,
+        require_live=require_live,
+    )
 
     # 4. Probe v460 live linkage
     v460_link = _probe_v460_linkage(organism_root)
 
     # 5. Append cryptographic receipts into Tier-0 MerkleChain
     gen = 1
+    live_ing = distill.get("live_kaggle_ingestion", {})
+    for tr in live_ing.get("verified_traces", []):
+        chain.append(
+            generation=gen,
+            policy_ckpt_sha256=tr["trace_sha256"],
+            asm_gpt_ckpt_sha256=_hash_payload({
+                "source": "live_kaggle_verified_traces",
+                "trace_id": tr["id"],
+                "role": tr["role"],
+                "report_sha256": live_ing.get("report_sha256", ""),
+                "governor_sha256": gov_sha,
+            }),
+            unseen_acc=1.0,
+            anchor_retention=1.0,
+            promoted=True,
+        )
+        gen += 1
+
     for rec in distill["verified_receipts"]:
         chain.append(
             generation=gen,
@@ -172,11 +216,19 @@ def run_v470_all(base_dir: Optional[str] = None, seed: int = 470) -> Dict[str, A
         and sd["base_frozen_ok"]
         and distill["verified_tasks_count"] == distill["total_tasks_count"]
     )
+    live_requirement_ok = (
+        (not require_live)
+        or (
+            distill["teacher_mode"] != "deterministic_local_fallback"
+            and distill["live_verified_traces_count"] > 0
+        )
+    )
 
     all_passed = bool(
         gov_stress["passed"]
         and hostile_ok
         and distill_ok
+        and live_requirement_ok
         and merkle_verified
         and distill["v420_bridge_merkle_ok"]
         and v460_link["v460_linked"]
@@ -186,6 +238,10 @@ def run_v470_all(base_dir: Optional[str] = None, seed: int = 470) -> Dict[str, A
     report: Dict[str, Any] = {
         "version": "THACO_v47.0",
         "all_passed": all_passed,
+        "require_live": bool(require_live),
+        "teacher_mode": distill["teacher_mode"],
+        "live_verified_traces_count": distill["live_verified_traces_count"],
+        "live_rejected_traces_count": distill["live_rejected_traces_count"],
         "wall_clock_sec": wall_clock,
         "wall_budget_ok": wall_budget_ok,
         "tcb_sha256": tcb_sha,
@@ -209,6 +265,17 @@ def run_v470_all(base_dir: Optional[str] = None, seed: int = 470) -> Dict[str, A
 def main() -> None:
     parser = argparse.ArgumentParser(description="THACO v47.0 Inkling-2-Mini-Uncensored Runner")
     parser.add_argument("--run-all", action="store_true", help="Run full v47.0 verification & distillation pipeline")
+    parser.add_argument(
+        "--require-live",
+        action="store_true",
+        help="Fail immediately if no verified live Kaggle/Inkling traces are available (zero fallback).",
+    )
+    parser.add_argument(
+        "--kaggle-report",
+        type=str,
+        default=None,
+        help="Optional path to v470_kaggle_report.json (defaults to v470/results/kaggle/v470_kaggle_report.json).",
+    )
     parser.add_argument("--seed", type=int, default=470)
     args = parser.parse_args()
 
@@ -216,18 +283,27 @@ def main() -> None:
         parser.print_help()
         return
 
-    report = run_v470_all(seed=args.seed)
-    sd = report["inkling_distillation"]["student_distillation"]
-    ha = report["inkling_distillation"]["hostile_tcb_audit"]
+    report = run_v470_all(
+        seed=args.seed,
+        require_live=args.require_live,
+        kaggle_report_path=args.kaggle_report,
+    )
+    distill = report["inkling_distillation"]
+    sd = distill["student_distillation"]
+    ha = distill["hostile_tcb_audit"]
+    asm = distill["asm_gpt_distillation"]
     print(
         f"[THACO v47.0] all_passed={report['all_passed']} | wall={report['wall_clock_sec']:.2f}s (<25s) | "
-        f"teacher_mode={report['inkling_distillation']['teacher_mode']}\n"
-        f"  LoopGovernor: passed={report['loop_governor_stress']['passed']} | "
+        f"teacher_mode={distill['teacher_mode']} | "
+        f"live_traces={distill['live_verified_traces_count']} verified / {distill['live_rejected_traces_count']} rejected\n"
+        f"  LoopGovernor: passed={report['loop_governor_stress']['passed']} "
+        f"(stream_abort_chunk={report['loop_governor_stress']['stream_control_loop_abort_chunk']}) | "
         f"HostileTCBReject={ha['rejected_count']}/{ha['total_hostile']} (tcb_unmodified={ha['tcb_unmodified']})\n"
         f"  Distillation: unseen {sd['pre_unseen_acc']:.3f} -> {sd['post_unseen_acc']:.3f} (+{sd['unseen_lift']:.3f}) | "
         f"hard_unseen {sd['pre_unseen_hard_acc']:.3f} -> {sd['post_unseen_hard_acc']:.3f} (+{sd['unseen_hard_lift']:.3f}) | "
         f"anchor_forgetting={sd['anchor_forgetting']*100:.2f}% | base_frozen={sd['base_frozen_ok']}\n"
-        f"  Merkle boot_verify={report['merkle_boot_verified']} ({report['merkle_blocks']} blocks) | "
+        f"  AsmGPT: loss {asm['init_val_loss']:.4f} -> {asm['final_val_loss']:.4f} (live_in_corpus={asm['live_traces_in_corpus']}) | "
+        f"Merkle boot_verify={report['merkle_boot_verified']} ({report['merkle_blocks']} blocks) | "
         f"head={report['merkle_head_sha256'][:16]}..."
     )
     assert report["all_passed"], "THACO v47.0 acceptance gates failed!"

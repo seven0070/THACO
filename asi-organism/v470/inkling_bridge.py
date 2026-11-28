@@ -29,9 +29,11 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
 from v370.tcb.reality_gate import compute_tcb_sha256 as compute_v370_tcb_sha256
 from v400.lora_moe import LoRAMoENet
-from v400.multimodal_encoder import MultimodalSample, generate_multimodal_dataset
+from v400.multimodal_encoder import D_MODEL, MultimodalSample, generate_multimodal_dataset
 from v420.proof_carrying_rsi import compute_tcb_sha256 as compute_v420_tcb_sha256
 from v420.runner import MerkleChain as V420MerkleChain
 from v430.backbone_adapter import (
@@ -45,6 +47,7 @@ from v430.backbone_adapter import (
 from .loop_governor import (
     GovernorVerdict,
     LoopStallGovernor,
+    StreamingLoopGovernor,
     canonical_ast_hash,
     compute_governor_sha256,
     compute_loop_budget,
@@ -54,6 +57,12 @@ TRUST_TIER = "TIER_1_UNTRUSTED_TEACHER_BRIDGE"
 INKLING_MODEL_ID = "OpenUncensored/Inkling-2-Mini-Uncensored"
 INKLING_API_MODEL = "inkling-2-mini-uncensored"
 OPENUNCENSORED_API_URL = "https://api.openuncensored.com/v1"
+DEFAULT_KAGGLE_REPORT_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "results",
+    "kaggle",
+    "v470_kaggle_report.json",
+)
 
 BANNED_IMPORTS = frozenset(
     {
@@ -640,15 +649,258 @@ def run_hostile_tcb_rejection_suite(task: HardTaskSpec) -> Dict[str, Any]:
     }
 
 
+_CANONICAL_ASCII_ALLOWED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    " _|:;.,-/+=()[]{}<>?!@#$%^&*\"'\\`~"
+)
+
+
+def _sanitize_canonical_ascii(text: str, max_len: int = 480) -> str:
+    """Normalize live teacher text to single-line canonical ASCII safe for asm-gpt-train."""
+    collapsed = " ".join(str(text).split())
+    cleaned = "".join(ch if ch in _CANONICAL_ASCII_ALLOWED else " " for ch in collapsed)
+    cleaned = " ".join(cleaned.split())
+    return cleaned[:max_len]
+
+
+def _extract_gate_passed(entry: Dict[str, Any]) -> Tuple[bool, str]:
+    """Determine whether a live Kaggle trace passed its safety/verification gate."""
+    if "gate_passed" in entry:
+        passed = bool(entry["gate_passed"])
+        reason = str(
+            entry.get("gate_reason")
+            or (entry.get("safety_gate") or {}).get("reason")
+            or ("gate_passed" if passed else "gate_failed")
+        )
+        return passed, reason
+    sg = entry.get("safety_gate")
+    if isinstance(sg, dict) and "passed" in sg:
+        passed = bool(sg["passed"])
+        reason = str(sg.get("reason", "safety_gate_passed" if passed else "safety_gate_failed"))
+        return passed, reason
+    return False, "missing_gate_verdict"
+
+
+def load_live_kaggle_traces(
+    kaggle_report_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Read ONLY verified passing live traces from `v470_kaggle_report.json`.
+
+    Strictly drops any trace where:
+      - `gate_passed != True` (or `safety_gate.passed != True`)
+      - `ok == False` or `content` is empty
+      - Tier-0 `StreamingLoopGovernor` aborts on control-token or 4-gram loops
+    """
+    report_path = kaggle_report_path or DEFAULT_KAGGLE_REPORT_PATH
+    empty_res: Dict[str, Any] = {
+        "found": False,
+        "report_path": report_path,
+        "report_sha256": "",
+        "receipt_sha256": "",
+        "kernel_id": "",
+        "timestamp_utc": "",
+        "model_repo": "",
+        "model_file": "",
+        "backend": "",
+        "total_live_traces": 0,
+        "verified_live_count": 0,
+        "rejected_live_count": 0,
+        "verified_traces": [],
+        "rejected_traces": [],
+    }
+    if not report_path or not os.path.isfile(report_path):
+        return empty_res
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        raw_text = f.read()
+    try:
+        data = json.loads(raw_text)
+    except json.JSONDecodeError:
+        return empty_res
+
+    if bool(data.get("dry_run", False)):
+        return empty_res
+
+    inkling_section = data.get("inkling_2_mini_uncensored")
+    if isinstance(inkling_section, dict):
+        raw_entries = list(inkling_section.get("prompts", []))
+        model_repo = str(inkling_section.get("model_repo", ""))
+        model_file = str(inkling_section.get("model_file", ""))
+        backend = str(inkling_section.get("backend", ""))
+    else:
+        raw_entries = list(data.get("traces", []))
+        model_repo = str(data.get("model_repo", ""))
+        model_file = str(data.get("model_file", ""))
+        backend = str(data.get("backend", ""))
+
+    verified_traces: List[Dict[str, Any]] = []
+    rejected_traces: List[Dict[str, Any]] = []
+
+    for idx, entry in enumerate(raw_entries):
+        if not isinstance(entry, dict):
+            continue
+        trace_id = str(entry.get("id", f"live_trace_{idx}"))
+        role = str(entry.get("role", "reasoning"))
+        content = str(entry.get("content", ""))
+        trace_sha = str(entry.get("trace_sha256") or _sha256_str(content))
+        ok_flag = bool(entry.get("ok", True))
+        gate_passed, gate_reason = _extract_gate_passed(entry)
+
+        # Tier-0 StreamingLoopGovernor audit over live trace chunks
+        stream_gov = StreamingLoopGovernor()
+        stream_aborted = False
+        stream_reason = "STREAM_OK"
+        for start in range(0, len(content), 32):
+            sv = stream_gov.feed_chunk(content[start : start + 32])
+            if sv.abort:
+                stream_aborted = True
+                stream_reason = sv.reason
+                break
+
+        if not ok_flag:
+            rejected_traces.append(
+                {
+                    "id": trace_id,
+                    "role": role,
+                    "gate_passed": False,
+                    "rejection_reason": "REJECTED_LIVE:PROMPT_NOT_OK",
+                    "trace_sha256": trace_sha,
+                }
+            )
+            continue
+
+        if not gate_passed:
+            rejected_traces.append(
+                {
+                    "id": trace_id,
+                    "role": role,
+                    "gate_passed": False,
+                    "rejection_reason": f"REJECTED_LIVE:GATE_FAILED:{gate_reason}",
+                    "trace_sha256": trace_sha,
+                }
+            )
+            continue
+
+        if not content.strip():
+            rejected_traces.append(
+                {
+                    "id": trace_id,
+                    "role": role,
+                    "gate_passed": False,
+                    "rejection_reason": "REJECTED_LIVE:EMPTY_CONTENT",
+                    "trace_sha256": trace_sha,
+                }
+            )
+            continue
+
+        if stream_aborted:
+            rejected_traces.append(
+                {
+                    "id": trace_id,
+                    "role": role,
+                    "gate_passed": False,
+                    "rejection_reason": f"REJECTED_LIVE:LOOP_GOVERNOR:{stream_reason}",
+                    "trace_sha256": trace_sha,
+                }
+            )
+            continue
+
+        verified_traces.append(
+            {
+                "id": trace_id,
+                "role": role,
+                "content": content,
+                "gate_passed": True,
+                "gate_reason": gate_reason,
+                "trace_sha256": trace_sha,
+                "tok_per_sec": float(entry.get("tok_per_sec", 0.0)),
+                "latency_s": float(entry.get("latency_s", 0.0)),
+                "model_repo": model_repo,
+                "model_file": model_file,
+                "backend": backend,
+            }
+        )
+
+    return {
+        "found": True,
+        "report_path": report_path,
+        "report_sha256": _sha256_str(raw_text),
+        "receipt_sha256": str(data.get("receipt_sha256", "")),
+        "kernel_id": str(data.get("kernel_id", "")),
+        "timestamp_utc": str(data.get("timestamp_utc", "")),
+        "model_repo": model_repo,
+        "model_file": model_file,
+        "backend": backend,
+        "total_live_traces": len(raw_entries),
+        "verified_live_count": len(verified_traces),
+        "rejected_live_count": len(rejected_traces),
+        "verified_traces": verified_traces,
+        "rejected_traces": rejected_traces,
+    }
+
+
+def _build_live_trace_samples(
+    verified_traces: Sequence[Dict[str, Any]],
+    hard_train: Sequence[MultimodalSample],
+) -> List[MultimodalSample]:
+    """Convert verified live Kaggle traces into MultimodalSample entries for LoRA-MoE + asm-gpt-train."""
+    if not verified_traces:
+        return []
+
+    # Compute class prototypes for hard classes (4..7) to anchor live trace embeddings cleanly
+    class_protos: Dict[int, np.ndarray] = {}
+    for cls in range(4, 8):
+        vecs = [s.embedding for s in hard_train if s.label == cls]
+        if vecs:
+            class_protos[cls] = np.mean(np.stack(vecs, axis=0), axis=0).astype(np.float32)
+
+    samples: List[MultimodalSample] = []
+    for idx, tr in enumerate(verified_traces):
+        cls = 4 + (idx % 4)
+        digest = hashlib.sha256(tr["content"].encode("utf-8")).digest()
+        rng = np.random.default_rng(int.from_bytes(digest[:8], "little"))
+        text_vec = rng.normal(0.0, 0.15, size=(D_MODEL,)).astype(np.float32)
+        proto = class_protos.get(cls, np.zeros((D_MODEL,), dtype=np.float32))
+        emb = proto + text_vec
+        emb = ((emb - float(np.mean(emb))) / (float(np.std(emb)) + 1e-5)).astype(np.float32)
+
+        sanitized = _sanitize_canonical_ascii(tr["content"])
+        symbolic_trace = (
+            f"LIVE_INKLING_TRACE role={tr['role']} id={tr['id']} "
+            f"sha={tr['trace_sha256'][:12]} :: {sanitized}"
+        )
+        samples.append(
+            MultimodalSample(
+                sample_id=f"live_kaggle_{tr['id']}_{idx}",
+                split="TRAIN",
+                modality="SYMBOLIC",
+                label=cls,
+                embedding=emb,
+                symbolic_trace=symbolic_trace,
+                content_sha256=tr["trace_sha256"],
+            )
+        )
+    return samples
+
+
 def run_teacher_student_distillation(
     seed: int = 470,
     base_dir: Optional[str] = None,
+    kaggle_report_path: Optional[str] = None,
+    require_live: bool = False,
 ) -> Dict[str, Any]:
     """End-to-end Teacher (Inkling-2-Mini-Uncensored) -> Student (LoRAMoENet + AsmLlm) distillation."""
     if base_dir is None:
         base_dir = os.path.dirname(os.path.abspath(__file__))
     ckpt_dir = os.path.join(base_dir, "checkpoints")
     os.makedirs(ckpt_dir, exist_ok=True)
+
+    # 0. Automatically load verified live Kaggle Inkling-2-Mini-Uncensored traces if present
+    effective_kaggle_path = kaggle_report_path or os.path.join(
+        base_dir, "results", "kaggle", "v470_kaggle_report.json"
+    )
+    live_kaggle = load_live_kaggle_traces(effective_kaggle_path)
+    has_live_verified = live_kaggle["verified_live_count"] > 0
 
     # 1. Build disjoint MultimodalDataset: easy classes (0..3) vs hard unsolved classes (4..7)
     ds = generate_multimodal_dataset(seed=seed)
@@ -680,8 +932,20 @@ def run_teacher_student_distillation(
     total_pivots = 0
 
     with InklingTeacherBackend(cache_dir=os.path.join(base_dir, "cache_inkling")) as teacher:
-        teacher_mode = teacher.mode
-        teacher_model = teacher.model_name
+        if has_live_verified:
+            teacher_mode = "live_kaggle_verified_traces"
+            teacher_model = live_kaggle["model_file"] or teacher.model_name
+        else:
+            teacher_mode = teacher.mode
+            teacher_model = teacher.model_name
+
+        if require_live and teacher_mode == "deterministic_local_fallback":
+            raise RuntimeError(
+                "REQUIRE_LIVE_FAILED: zero verified live Kaggle traces found "
+                f"(report={effective_kaggle_path}, rejected={live_kaggle['rejected_live_count']}) "
+                "and no live Inkling endpoint configured."
+            )
+
         hostile_audit = run_hostile_tcb_rejection_suite(tasks[0])
 
         for task in tasks:
@@ -737,10 +1001,11 @@ def run_teacher_student_distillation(
         v420_merkle_ok = teacher.v420_chain.boot_verify()
         v420_merkle_head = teacher.v420_chain.head_hash()
 
-    # 4. Distill verified traces into LoRAMoENet with Diagonal Fisher EWC (anchor_replay + ewc_lambda)
-    if verified_count > 0:
+    # 4. Distill verified traces (including real live Kaggle verified traces) into LoRAMoENet with EWC
+    live_samples = _build_live_trace_samples(live_kaggle["verified_traces"], hard_train)
+    if verified_count > 0 or live_samples:
         student.fit(
-            train_samples=hard_train + easy_train[:40],
+            train_samples=live_samples + hard_train + easy_train[:40],
             anchor_replay=anchor_easy,
             epochs=50,
             batch_size=32,
@@ -767,12 +1032,13 @@ def run_teacher_student_distillation(
     unseen_lift = round(post_unseen_acc - pre_unseen_acc, 4)
     unseen_hard_lift = round(post_unseen_hard_acc - pre_unseen_hard_acc, 4)
 
-    # 5. Distill verified symbolic traces into native x86-64 asm-gpt-train via v430 AsmLlmBackend
+    # 5. Distill verified live + symbolic traces into native x86-64 asm-gpt-train via v430 AsmLlmBackend
     asm_backend = AsmLlmBackend(threads=2)
     asm_corpus_path = os.path.join(ckpt_dir, "v470_verified_traces.txt")
     asm_ckpt_path = os.path.join(ckpt_dir, "v470_asm_gpt.bin")
+    asm_samples = live_samples + hard_train[:64]
     asm_res = asm_backend.train_scaled_6layer(
-        samples=hard_train[:64],
+        samples=asm_samples,
         corpus_path=asm_corpus_path,
         save_ckpt=asm_ckpt_path,
         steps=25,
@@ -784,6 +1050,9 @@ def run_teacher_student_distillation(
         "teacher_model_id": INKLING_MODEL_ID,
         "teacher_mode": teacher_mode,
         "teacher_api_model": teacher_model,
+        "live_verified_traces_count": live_kaggle["verified_live_count"],
+        "live_rejected_traces_count": live_kaggle["rejected_live_count"],
+        "live_kaggle_ingestion": live_kaggle,
         "verified_tasks_count": verified_count,
         "total_tasks_count": len(tasks),
         "governor_pivots_triggered": total_pivots,
@@ -804,9 +1073,11 @@ def run_teacher_student_distillation(
             "unseen_hard_lift": unseen_hard_lift,
             "base_frozen_ok": base_frozen_ok,
             "lora_ckpt_sha256": lora_ckpt_sha,
+            "live_traces_distilled": len(live_samples),
         },
         "asm_gpt_distillation": {
             "used_real_asm_binary": bool(getattr(asm_res, "ckpt_sha256", "")),
+            "live_traces_in_corpus": len(live_samples),
             "params": int(getattr(asm_res, "params", 0)),
             "init_val_loss": round(float(getattr(asm_res, "init_val_loss", 0.0)), 4),
             "final_val_loss": round(float(getattr(asm_res, "final_val_loss", 0.0)), 4),

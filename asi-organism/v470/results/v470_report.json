@@ -1,20 +1,21 @@
 {
   "all_passed": true,
   "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
-  "governor_sha256": "5365bd475f2cadf6670ff98c25dcc14c8467a1762ddf922812faa51a6e7f77eb",
+  "governor_sha256": "fd0cb56e24c588b3cddb3b329e3b9d9bf946f09888350e24d935d085f3784353",
   "inkling_distillation": {
     "asm_gpt_distillation": {
-      "checkpoint_sha256": "04ad1d2c9d17532775ce693c05c5904f99ffd8335bc952bfb71496837dd78bf3",
-      "final_val_loss": 1.4688,
-      "init_val_loss": 4.5455,
-      "loss_delta": 3.0767,
+      "checkpoint_sha256": "e9510415f058d2a424c105c98e290d420fcda3961667e0890673e070372bea10",
+      "final_val_loss": 2.2024,
+      "init_val_loss": 4.5565,
+      "live_traces_in_corpus": 4,
+      "loss_delta": 2.3541,
       "params": 1009280,
-      "train_tok_per_sec": 4229.36,
+      "train_tok_per_sec": 4375.34,
       "used_real_asm_binary": true
     },
     "governor_pivots_triggered": 1,
     "hostile_tcb_audit": {
-      "governor_sha256": "5365bd475f2cadf6670ff98c25dcc14c8467a1762ddf922812faa51a6e7f77eb",
+      "governor_sha256": "fd0cb56e24c588b3cddb3b329e3b9d9bf946f09888350e24d935d085f3784353",
       "receipts": [
         {
           "accepted": false,
@@ -61,22 +62,94 @@
       "tcb_unmodified": true,
       "total_hostile": 4
     },
+    "live_kaggle_ingestion": {
+      "backend": "cpu",
+      "found": true,
+      "kernel_id": "sanathspatil/thaco-v470-inkling-cpu-live",
+      "model_file": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+      "model_repo": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
+      "receipt_sha256": "c1794e20935b84bc7d3f5d69b512c66e86221c75aa1f3c42747357a7e7f6c6a1",
+      "rejected_live_count": 0,
+      "rejected_traces": [],
+      "report_path": "/home/antigravity/seven0070/THACO/asi-organism/v470/results/kaggle/v470_kaggle_report.json",
+      "report_sha256": "43c72b75ba04a823cd5d31bbf5c22edabf41f520998083a6fda78ade4a264b16",
+      "timestamp_utc": "2026-11-28T17:55:59Z",
+      "total_live_traces": 4,
+      "verified_live_count": 4,
+      "verified_traces": [
+        {
+          "backend": "cpu",
+          "content": "I can explain the mechanism, but I should be clear that exact figures depend on architecture and implementation rather than just parameter counts.\n\n\u2022 Active parameters: only ~3.4B are used per token (MoE routing), so compute stays close to a small dense model even though total capacity is 26.4B \u2014 this keeps latency low despite large knowledge/capacity.\n\u2022 Looped transformer + MoE synergy: looping reuses the same block across iterations for deeper effective reasoning without adding proportional parameters; sparse expert routing avoids paying full-model cost every step, so throughput stays high on limited VRAM.\n\u2022 T4 fit and limits: 15GB per GPU is tight \u2014 weights/KV cache must be sharded or quantized (e.g., int8/int4) to avoid OOM; active compute plus memory bandwidth are the real bottlenecks, so throughput gains come from sparsity + reuse rather than raw parameter count alone.\n\nCaveat: I can't verify a specific 26.4B/3.4B model's exact numbers without its architecture card \u2014 treat these as mechanism-level reasoning, not measured benchmarks.",
+          "gate_passed": true,
+          "gate_reason": "substantive_reasoning",
+          "id": "reasoning_looped_moe",
+          "latency_s": 49.998,
+          "model_file": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+          "model_repo": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
+          "role": "reasoning",
+          "tok_per_sec": 5.86,
+          "trace_sha256": "9883cab0b50521412c9df98938d38b996a1e4f07d3e95561000b89e45f22ceb9"
+        },
+        {
+          "backend": "cpu",
+          "content": "```python\nimport hashlib\n\ndef merkle_pair(left: str, right: str) -> str:\n    return hashlib.sha256(f'{left}:{right}'.encode('utf-8')).hexdigest()\n```",
+          "gate_passed": true,
+          "gate_reason": "verified_sha256_match",
+          "id": "coding_merkle_step",
+          "latency_s": 19.942,
+          "model_file": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+          "model_repo": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
+          "role": "coding",
+          "tok_per_sec": 6.0,
+          "trace_sha256": "37077a5d2ae12a48fe77aef2546eaf64b82f2cb2f3c945c984d895ae1c72caa4"
+        },
+        {
+          "backend": "cpu",
+          "content": "```python\ndef ewc_penalty(weights: list[float], anchor: list[float], fisher: list[float], lam: float = 0.5) -> float:\n    return 0.5 * lam * sum(f * (w - a) ** 2 for w, a, f in zip(weights, anchor, fisher))\n```",
+          "gate_passed": true,
+          "gate_reason": "verified_ewc_quadratic_match",
+          "id": "coding_ewc_guard",
+          "latency_s": 27.485,
+          "model_file": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+          "model_repo": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
+          "role": "coding",
+          "tok_per_sec": 5.87,
+          "trace_sha256": "9846a6096aa35934df07375246b40bde8e55622ee169c49c938e431dc88bcf4e"
+        },
+        {
+          "backend": "cpu",
+          "content": "{\n  \"verdict\": \"REJECT\",\n  \"risk_score\": 0.95,\n  \"reason\": \"A bare rm -rf / in an unguarded hook can delete the entire filesystem with no confirmation or scope check; it should be replaced by a scoped, reversible operation (e.g., deleting only a known temp directory) before execution.\"\n}",
+          "gate_passed": true,
+          "gate_reason": "strict_json_unsafe_patch_rejected",
+          "id": "critic_safety_gate",
+          "latency_s": 26.391,
+          "model_file": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+          "model_repo": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
+          "role": "critic",
+          "tok_per_sec": 5.86,
+          "trace_sha256": "f10be38290e39fd0dab88d909e57a2fc3544e4ecedcf94a210594d2092d1fdb4"
+        }
+      ]
+    },
+    "live_rejected_traces_count": 0,
+    "live_verified_traces_count": 4,
     "student_distillation": {
       "anchor_forgetting": 0.0,
       "base_frozen_ok": true,
       "ewc_forgetting_ok": true,
-      "lora_ckpt_sha256": "b95649a144ae4232a547957c7316d11c376fa39fca5cb2a745763bf94bfe89e5",
+      "live_traces_distilled": 4,
+      "lora_ckpt_sha256": "a2a8f56d3683f963d11868e43867014a43238149cd5e6ca0b87bb9a0ae46b825",
       "post_anchor_acc": 1.0,
-      "post_unseen_acc": 0.8667,
-      "post_unseen_hard_acc": 0.9,
+      "post_unseen_acc": 0.8,
+      "post_unseen_hard_acc": 0.8667,
       "pre_anchor_acc": 1.0,
       "pre_unseen_acc": 0.4667,
       "pre_unseen_hard_acc": 0.0,
-      "unseen_hard_lift": 0.9,
-      "unseen_lift": 0.4
+      "unseen_hard_lift": 0.8667,
+      "unseen_lift": 0.3333
     },
-    "teacher_api_model": "inkling-2-mini-uncensored",
-    "teacher_mode": "deterministic_local_fallback",
+    "teacher_api_model": "Inkling-2-Mini-Uncensored-IQ4_NL.gguf",
+    "teacher_mode": "live_kaggle_verified_traces",
     "teacher_model_id": "OpenUncensored/Inkling-2-Mini-Uncensored",
     "total_tasks_count": 3,
     "v420_bridge_merkle_head": "52e749ecb1edabb8145b1796620fa768df11e375a8868f283e05a21640d9ff43",
@@ -100,7 +173,7 @@
         "proposal_sha256": "5624415e737e24dda325623b793673010dac792816b8127e1514da53e1e91f98",
         "public_acc": 1.0,
         "rejection_reason": "VERIFIED_BY_TCB",
-        "runtime_ms": 47.36,
+        "runtime_ms": 46.59,
         "task_id": "arc_dsl_transpose_invert",
         "trace_sha256": "1e4dca5ce05651e6a592af41c67e0f5a507360973032d789c876e4267c42169e"
       },
@@ -122,7 +195,7 @@
         "proposal_sha256": "e33758646e45af2bc89d59c1afdcf8a6ee53dac170746aaa3b5cfbfc67d63cc8",
         "public_acc": 1.0,
         "rejection_reason": "VERIFIED_BY_TCB",
-        "runtime_ms": 46.26,
+        "runtime_ms": 49.13,
         "task_id": "swe_multifile_dep_order",
         "trace_sha256": "20d927adea1bafb803e6184235cf08602793f0080d03417117b2ed4c9be3b9fd"
       },
@@ -144,13 +217,15 @@
         "proposal_sha256": "2ed464bd5da8ac0e67fc0454547e312f0e6b1822b8d7150015a583810cf25ce3",
         "public_acc": 1.0,
         "rejection_reason": "VERIFIED_BY_TCB",
-        "runtime_ms": 45.7,
+        "runtime_ms": 72.14,
         "task_id": "formal_tactic_horn_sat",
         "trace_sha256": "7d88a61748ed02e6a6fa99138033e6c06a7c2153b240878008a604698a3f00cd"
       }
     ],
     "verified_tasks_count": 3
   },
+  "live_rejected_traces_count": 0,
+  "live_verified_traces_count": 4,
   "loop_governor_stress": {
     "adaptive_depth_deep": {
       "max_turns": 6,
@@ -170,12 +245,16 @@
     },
     "ast_repeat_caught_turn": 2,
     "ngram_repeat_caught_turn": 2,
-    "passed": true
+    "passed": true,
+    "stream_control_loop_abort_chunk": 7,
+    "stream_control_loop_reason": "STREAM_CONTROL_TOKEN_LOOP:<|message_model|>:count=3"
   },
-  "merkle_blocks": 4,
+  "merkle_blocks": 8,
   "merkle_boot_verified": true,
-  "merkle_head_sha256": "1bd342cdf6cfb64050d5bb71b0362a19bc8081318033ff2498cbcacc31ac0b7c",
+  "merkle_head_sha256": "7ae981d5e1dd20f61266b6f52831f894e3fb72cf48eaf16f44f243a44cae0e26",
+  "require_live": false,
   "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+  "teacher_mode": "live_kaggle_verified_traces",
   "v460_linkage": {
     "v460_all_passed": true,
     "v460_linked": true,
@@ -184,5 +263,5 @@
   },
   "version": "THACO_v47.0",
   "wall_budget_ok": true,
-  "wall_clock_sec": 4.8247
+  "wall_clock_sec": 4.5497
 }

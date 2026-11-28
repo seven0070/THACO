@@ -10,8 +10,11 @@ Architecture:
 """
 
 from .loop_governor import (
+    CONTROL_TOKENS,
     GovernorVerdict,
     LoopStallGovernor,
+    StreamingLoopGovernor,
+    StreamVerdict,
     TurnSnapshot,
     canonical_ast_hash,
     compute_governor_sha256,
@@ -19,8 +22,11 @@ from .loop_governor import (
 )
 
 __all__ = [
+    "CONTROL_TOKENS",
     "GovernorVerdict",
     "LoopStallGovernor",
+    "StreamingLoopGovernor",
+    "StreamVerdict",
     "TurnSnapshot",
     "canonical_ast_hash",
     "compute_governor_sha256",

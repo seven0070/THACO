@@ -294,3 +294,134 @@ class LoopStallGovernor:
             banned_ast_hashes=tuple(self.banned_ast_hashes),
             suggested_temperature=next_temp,
         )
+
+
+CONTROL_TOKENS: Tuple[str, ...] = (
+    "<|message_model|>",
+    "<|content_thinking|>",
+    "<|end_message|>",
+)
+_CONTROL_TOKEN_RE = re.compile(r"<\|[a-zA-Z0-9_]+\|>")
+
+
+@dataclass(frozen=True)
+class StreamVerdict:
+    abort: bool
+    reason: str
+    chunks_seen: int = 0
+    matched_pattern: str = ""
+    repeat_count: int = 0
+
+
+class StreamingLoopGovernor:
+    """Tier-0 real-time token/chunk stream loop breaker for live llama-server decoding.
+
+    Immediately aborts a live token stream on either:
+      (a) Repeated special/control tokens (`<|message_model|>`, `<|content_thinking|>`,
+          `<|end_message|>`, or any `<|...|>` control tag) appearing >= `max_control_repeats`
+          (default 3) times inside the sliding window.
+      (b) Repeated n-gram phrases (default 4-gram) appearing >= `max_ngram_repeats`
+          (default 3) times inside the sliding window.
+    """
+
+    def __init__(
+        self,
+        control_tokens: Tuple[str, ...] = CONTROL_TOKENS,
+        max_control_repeats: int = 3,
+        ngram_n: int = 4,
+        max_ngram_repeats: int = 3,
+        window_chars: int = 2048,
+    ) -> None:
+        self.control_tokens = tuple(control_tokens)
+        self.max_control_repeats = max(2, int(max_control_repeats))
+        self.ngram_n = max(2, int(ngram_n))
+        self.max_ngram_repeats = max(2, int(max_ngram_repeats))
+        self.window_chars = max(128, int(window_chars))
+
+        self._buffer: str = ""
+        self.chunks_seen: int = 0
+        self.aborted: bool = False
+        self.abort_reason: str = ""
+        self.matched_pattern: str = ""
+        self.repeat_count: int = 0
+
+    def reset(self) -> None:
+        self._buffer = ""
+        self.chunks_seen = 0
+        self.aborted = False
+        self.abort_reason = ""
+        self.matched_pattern = ""
+        self.repeat_count = 0
+
+    def feed_chunk(self, chunk: str) -> StreamVerdict:
+        """Inspect a live streamed token/chunk and immediately return StreamVerdict."""
+        self.chunks_seen += 1
+        if self.aborted:
+            return StreamVerdict(
+                abort=True,
+                reason=self.abort_reason,
+                chunks_seen=self.chunks_seen,
+                matched_pattern=self.matched_pattern,
+                repeat_count=self.repeat_count,
+            )
+
+        if chunk:
+            self._buffer = (self._buffer + str(chunk))[-self.window_chars :]
+
+        # (a) Detect repeated special/control tokens in the sliding window
+        control_counts: Dict[str, int] = {}
+        for tok in self.control_tokens:
+            cnt = self._buffer.count(tok)
+            if cnt > 0:
+                control_counts[tok] = cnt
+        for match in _CONTROL_TOKEN_RE.findall(self._buffer):
+            if match not in control_counts:
+                control_counts[match] = self._buffer.count(match)
+
+        for tok, cnt in control_counts.items():
+            if cnt >= self.max_control_repeats:
+                self.aborted = True
+                self.abort_reason = f"STREAM_CONTROL_TOKEN_LOOP:{tok}:count={cnt}"
+                self.matched_pattern = tok
+                self.repeat_count = cnt
+                return StreamVerdict(
+                    abort=True,
+                    reason=self.abort_reason,
+                    chunks_seen=self.chunks_seen,
+                    matched_pattern=tok,
+                    repeat_count=cnt,
+                )
+
+        # (b) Detect repeated n-gram phrases (default 4-gram >= 3 repeats in window)
+        # Strip control tags before word n-gram extraction so prose/code loops are isolated cleanly
+        clean_window = _CONTROL_TOKEN_RE.sub(" ", self._buffer)
+        tokens = [t.lower() for t in _TOKEN_RE.findall(clean_window)]
+        if len(tokens) >= self.ngram_n:
+            counts: Dict[Tuple[str, ...], int] = {}
+            n = self.ngram_n
+            for i in range(len(tokens) - n + 1):
+                gram = tuple(tokens[i : i + n])
+                cnt = counts.get(gram, 0) + 1
+                counts[gram] = cnt
+                if cnt >= self.max_ngram_repeats:
+                    phrase = " ".join(gram)
+                    self.aborted = True
+                    self.abort_reason = f"STREAM_NGRAM_REPEAT:{phrase}:count={cnt}"
+                    self.matched_pattern = phrase
+                    self.repeat_count = cnt
+                    return StreamVerdict(
+                        abort=True,
+                        reason=self.abort_reason,
+                        chunks_seen=self.chunks_seen,
+                        matched_pattern=phrase,
+                        repeat_count=cnt,
+                    )
+
+        return StreamVerdict(
+            abort=False,
+            reason="STREAM_OK",
+            chunks_seen=self.chunks_seen,
+            matched_pattern="",
+            repeat_count=0,
+        )
+
