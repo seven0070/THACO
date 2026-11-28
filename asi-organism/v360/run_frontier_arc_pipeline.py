@@ -82,6 +82,7 @@ def main():
         if frontier_model:
             env['THACO_FRONTIER_MODEL'] = frontier_model
 
+        frontier_cache_abs = str(pathlib.Path(args.frontier_cache).resolve())
         with tempfile.TemporaryDirectory(prefix='thaco-v36-pipe-') as td:
             td_p = pathlib.Path(td)
             cmd = [
@@ -94,11 +95,11 @@ def main():
                 '--db', str(td_p / 'rsi.sqlite'),
                 '--state', str(td_p / 'rsi.json'),
                 '--reset-state',
-                '--frontier-cache', args.frontier_cache,
+                '--frontier-cache', frontier_cache_abs,
                 '--answers-json', json.dumps({
                     'domain': 'arc', 'tradeoff': 'accuracy',
                     'promotion_autonomy': 'sandboxed_working_auto',
-                    'compute_mode': 'deterministic', 'stop_budget': 'quick',
+                    'compute_mode': 'deterministic', 'stop_budget': 'deep',
                 }),
             ]
             if endpoint:
