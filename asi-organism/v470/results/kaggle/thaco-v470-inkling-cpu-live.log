@@ -1,0 +1,25 @@
+[{"stream_name":"stdout","time":1.088102811,"data":"[Step 1] Hardware Pre-Flight Telemetry...\n"}
+,{"stream_name":"stdout","time":1.131523278,"data":"  CPUs=4 RAM=31GB GPUs=0 []\n"}
+,{"stream_name":"stdout","time":1.131554676,"data":"[Step 2] THACO v46.0 Live Organism + llm.asm...\n"}
+,{"stream_name":"stdout","time":47.893742486,"data":"  v460 ok=True elapsed=3.005s score=0.9055 merkle=None\n"}
+,{"stream_name":"stdout","time":47.893860864,"data":"[Step 3] Live Inkling-2-Mini-Uncensored (26.4B Looped-MoE AD-IQ2_M)...\n"}
+,{"stream_name":"stdout","time":53.682447318,"data":"  pip huggingface_hub+hf_transfer ok=True (5.789s)\n"}
+,{"stream_name":"stderr","time":54.704479064,"data":"/kaggle/src/script.py:283: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.\n"}
+,{"stream_name":"stderr","time":54.7045106,"data":"  tf.extractall(out_dir)\n"}
+,{"stream_name":"stdout","time":55.077103838,"data":"  llama-server backend=cpu version_ok=True\n"}
+,{"stream_name":"stderr","time":55.190582437,"data":"/usr/local/lib/python3.13/dist-packages/huggingface_hub/constants.py:302: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.\n"}
+,{"stream_name":"stderr","time":55.190614452,"data":"  warnings.warn(\n"}
+,{"stream_name":"stderr","time":56.163060713,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":96.173424026,"data":"  GGUF download elapsed=41.1s path=/tmp/thaco_v470_work/models/Inkling-2-Mini-Uncensored-AD-IQ2_M.gguf err=None\n"}
+,{"stream_name":"stdout","time":116.217630545,"data":"  llama-server ready=True (ready)\n"}
+,{"stream_name":"stdout","time":168.004364933,"data":"  prompt=reasoning_looped_moe tok/s=2.69 lat=51.786s gate=True\n"}
+,{"stream_name":"stdout","time":223.16065716,"data":"  prompt=coding_merkle_step tok/s=2.9 lat=55.154s gate=False\n"}
+,{"stream_name":"stdout","time":274.630192152,"data":"  prompt=critic_safety_gate tok/s=2.91 lat=51.469s gate=False\n"}
+,{"stream_name":"stdout","time":275.049603577,"data":"[Step 4] Wrote /kaggle/working/v470_kaggle_report.json (receipt_sha256=f3178958be6b8af1...)\n"}
+,{"stream_name":"stderr","time":277.575176002,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":277.575212706,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":277.909762795,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":277.909785824,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":278.926037708,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":280.223067486,"data":"[NbConvertApp] Writing 397425 bytes to __results__.html\n"}
+]
