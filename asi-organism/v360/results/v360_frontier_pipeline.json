@@ -1,0 +1,35 @@
+{
+  "subject": "v360_frontier_arc_pipeline",
+  "elapsed_sec": 100.83,
+  "tcb_sha256": "edf2d2a647dc32f48c21a72d3256439b3b8ea640d215266600e4dda53ddac94e",
+  "frontier_endpoint_configured": true,
+  "arc_total_solved": 5,
+  "arc_total_tasks": 30,
+  "arc_solved_ids": [
+    "16de56c4",
+    "1ae2feb7",
+    "28a6681f",
+    "58490d8a",
+    "db695cfb"
+  ],
+  "v36_skill_solves": {
+    "db695cfb": "diagonal_ray_and_connect"
+  },
+  "v300_hazard_violations": 0,
+  "v300_aci_coverage": 0.904,
+  "v310_max_forgetting": 0.0,
+  "distillation_traces_count": 10,
+  "merkle_boot_ok": true,
+  "science_ok": true,
+  "ruflo_gate": {
+    "engine": "ruflo@3.80.10",
+    "subject": "v360_frontier_arc_pipeline",
+    "workflowId": "workflow-1795847052757-vlnce3",
+    "status": "completed",
+    "stepsCompleted": 3,
+    "decision": "eligible_for_human_review",
+    "checkpoint_promotion": false,
+    "evidence_id": "f4d8faef8cf451c0f4ea26009129c3103670e6aa6ad7a8e19581bbe263c45f50",
+    "state_steps": 3
+  }
+}

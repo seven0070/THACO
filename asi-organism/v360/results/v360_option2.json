@@ -1,0 +1,39 @@
+{
+  "subject": "v360_option2_arc_expansion",
+  "elapsed_sec": 136.92,
+  "n_tasks": 30,
+  "rsi_baseline_solved": [
+    "16de56c4",
+    "1ae2feb7",
+    "28a6681f",
+    "58490d8a"
+  ],
+  "v36_new_solved": [
+    "db695cfb"
+  ],
+  "v36_rules": {
+    "db695cfb": "diagonal_ray_and_connect"
+  },
+  "total_solved": 5,
+  "solve_rate": 0.1667,
+  "total_solved_ids": [
+    "16de56c4",
+    "1ae2feb7",
+    "28a6681f",
+    "58490d8a",
+    "db695cfb"
+  ],
+  "science_ok": true,
+  "boot_ok": true,
+  "ruflo_gate": {
+    "engine": "ruflo@3.80.10",
+    "subject": "v360_option2_arc_expansion",
+    "workflowId": "workflow-1795846738847-fjw6c1",
+    "status": "completed",
+    "stepsCompleted": 3,
+    "decision": "eligible_for_human_review",
+    "checkpoint_promotion": false,
+    "evidence_id": "c4323639db101222f90542b4ca7e8863090a6e625ee52e6af17644e6b57e009c",
+    "state_steps": 3
+  }
+}
