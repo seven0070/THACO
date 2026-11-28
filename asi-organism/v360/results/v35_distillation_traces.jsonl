@@ -7,4 +7,7 @@
 {"source": "rsi_evolver", "skill_id": "macro_rot180_then_mirror_complete_h", "tasks": ["dream_gen1_mirror_flipv"], "ast_nodes": 65}
 {"source": "rsi_evolver", "skill_id": "macro_crop_nonbg_then_flip_v", "tasks": ["lucid_gen1_d4_0_crop_nonbg_flip_v"], "ast_nodes": 81}
 {"source": "rsi_evolver", "skill_id": "macro_rot90_then_mirror_complete_h", "tasks": ["lucid_gen1_d4_1_mirror_complete_v_rot90"], "ast_nodes": 65}
+{"source": "v360_skills", "skill_id": "concave_cavity_eject", "tasks": ["3dc255db"]}
+{"source": "v360_skills", "skill_id": "anchor_stripe_extend", "tasks": ["53fb4810"]}
+{"source": "v360_skills", "skill_id": "object_symmetry_prune", "tasks": ["8e5c0c38"]}
 {"source": "v360_skills", "skill_id": "diagonal_ray_and_connect", "tasks": ["db695cfb"]}
