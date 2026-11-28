@@ -1,6 +1,6 @@
 {
   "subject": "v360_option2_arc_expansion",
-  "elapsed_sec": 93.07,
+  "elapsed_sec": 95.5,
   "n_tasks": 30,
   "rsi_baseline_solved": [
     "16de56c4",
@@ -97,12 +97,12 @@
   "ruflo_gate": {
     "engine": "ruflo@3.80.10",
     "subject": "v360_option2_arc_expansion",
-    "workflowId": "workflow-1795866173329-qxds38",
+    "workflowId": "workflow-1795866846243-jg5aam",
     "status": "completed",
     "stepsCompleted": 3,
     "decision": "eligible_for_human_review",
     "checkpoint_promotion": false,
-    "evidence_id": "6037a73840db01177c627809703727b224dcf405b99c4e6106f7944b6c3dc57f",
+    "evidence_id": "99ae955780f2df459fc2aaa415c81da3a9a8f76051ae7ceda035fca04f334098",
     "state_steps": 3
   }
 }

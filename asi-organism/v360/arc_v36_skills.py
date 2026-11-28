@@ -321,6 +321,7 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
                     out[r, c] = best_col
 
     protected = set()
+    ext_overwrites = []
     for r in range(H):
         for c in range(W):
             if int(g[r, c]) in erase_cols:
@@ -349,6 +350,8 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
                             ec += dc
                         xr, xc = r, c
                         while 0 <= xr < H and 0 <= xc < W:
+                            if out[xr, xc] != bg and int(out[xr, xc]) != C:
+                                ext_overwrites.append((xr, xc, int(out[xr, xc]), C))
                             out[xr, xc] = C
                             protected.add((xr, xc))
                             xr -= dr
@@ -386,14 +389,29 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
                 if not parallel:
                     l1 = run_len(r, c, 0, -1, col)
                     l2 = run_len(r, c, 0, 1, col)
-                    if base[r, c] != bg and ((l1 == 1 and c - 1 == 0) or (l2 == 1 and c + 1 == W - 1)):
-                        pass
-                    else:
-                        cands.setdefault((r, c), []).append((l1 + l2, 0, col))
+                    cands.setdefault((r, c), []).append((l1 + l2, 0, col))
+
+    # Infer Z-order from bg intersections where two colors compete: winner is in front of loser
+    front_pairs = set()
+    for (r, c), lst in cands.items():
+        if base[r, c] == bg and len(lst) >= 2:
+            ranked = sorted(lst, key=lambda x: (-x[0], -x[1]))
+            front_col = ranked[0][2]
+            for item in ranked[1:]:
+                if item[2] != front_col:
+                    front_pairs.add((front_col, item[2]))
 
     for (r, c), lst in cands.items():
-        lst.sort(key=lambda x: (-x[0], -x[1]))
-        out[r, c] = lst[0][2]
+        cur_col = int(base[r, c])
+        filtered = lst if cur_col == bg else [x for x in lst if (cur_col, x[2]) not in front_pairs]
+        if not filtered:
+            continue
+        filtered.sort(key=lambda x: (-x[0], -x[1]))
+        out[r, c] = filtered[0][2]
+
+    for xr, xc, old_col, ext_col in ext_overwrites:
+        if (old_col, ext_col) in front_pairs:
+            out[xr, xc] = old_col
 
     return out
 
@@ -686,6 +704,15 @@ def legend_particle_slide(g: np.ndarray) -> np.ndarray:
         if best_col is not None:
             dr, dc = dirs[best_col]
             cells = list(p['cells'])
+            # A particle embedded in a >=3-sided border nook of its container stays put
+            if len(cells) == 1:
+                r_p, c_p = cells[0]
+                ortho_walls = sum(
+                    1 for odr, odc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                    if 0 <= r_p + odr < H and 0 <= c_p + odc < W and g[r_p + odr, c_p + odc] == best_col
+                )
+                if ortho_walls >= 3:
+                    continue
             for r0_c, c0_c in cells:
                 out[r0_c, c0_c] = bg
             steps = 0

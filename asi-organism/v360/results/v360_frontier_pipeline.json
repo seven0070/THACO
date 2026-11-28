@@ -1,13 +1,14 @@
 {
   "subject": "v360_frontier_arc_pipeline",
-  "elapsed_sec": 101.65,
+  "elapsed_sec": 104.5,
   "tcb_sha256": "cca1a84c350d8a351d12ef326eb33c5bf8b2a5ea35e198b18db8add8a2eb54d5",
   "frontier_endpoint_configured": true,
   "frontier_model": "mock-frontier",
-  "arc_total_solved": 26,
+  "arc_total_solved": 28,
   "arc_total_tasks": 30,
   "arc_solved_ids": [
     "136b0064",
+    "16b78196",
     "16de56c4",
     "1ae2feb7",
     "221dfab4",
@@ -26,6 +27,7 @@
     "8b7bacbf",
     "8b9c3697",
     "8e5c0c38",
+    "9385bd28",
     "9aaea919",
     "9bbf930d",
     "b99e7126",
@@ -49,6 +51,7 @@
     "db695cfb": "diagonal_ray_and_connect",
     "db0c5428": "hollow_block_explode",
     "4c416de3": "corner_template_stamp",
+    "9385bd28": "corner_bbox_perimeter_fill",
     "9aaea919": "cross_column_bar_transform",
     "8b9c3697": "concave_cavity_absorb",
     "cbebaa4b": "connector_graph_assembly",
@@ -56,23 +59,24 @@
     "247ef758": "border_color_intersect_stamp",
     "8b7bacbf": "energized_cavity_fill",
     "8e5c0c38": "object_symmetry_prune",
-    "64efde09": "bar_singleton_ray_template"
+    "64efde09": "bar_singleton_ray_template",
+    "16b78196": "bar_notch_rectangle_stack"
   },
   "v300_hazard_violations": 0,
   "v300_aci_coverage": 0.904,
   "v310_max_forgetting": 0.0,
-  "distillation_traces_count": 31,
+  "distillation_traces_count": 33,
   "merkle_boot_ok": true,
   "science_ok": true,
   "ruflo_gate": {
     "engine": "ruflo@3.80.10",
     "subject": "v360_frontier_arc_pipeline",
-    "workflowId": "workflow-1795856366438-lmh5i5",
+    "workflowId": "workflow-1795867039707-6bls28",
     "status": "completed",
     "stepsCompleted": 3,
     "decision": "eligible_for_human_review",
     "checkpoint_promotion": false,
-    "evidence_id": "624c28520547ddd89675908a59dfa502c7ba332e45e3506f7d04ca8539cd4a1a",
+    "evidence_id": "08e432f7ec33bab70247ec656c2427ab42d6a42972e39f466d6f73ae60128c0b",
     "state_steps": 3
   }
 }

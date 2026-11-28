@@ -8,6 +8,7 @@
 {"source": "rsi_evolver", "skill_id": "macro_crop_nonbg_then_flip_v", "tasks": ["lucid_gen1_d4_0_crop_nonbg_flip_v"], "ast_nodes": 81}
 {"source": "rsi_evolver", "skill_id": "macro_rot90_then_mirror_complete_h", "tasks": ["lucid_gen1_d4_1_mirror_complete_v_rot90"], "ast_nodes": 65}
 {"source": "v360_skills", "skill_id": "glyph_turtle_trace", "tasks": ["136b0064"]}
+{"source": "v360_skills", "skill_id": "bar_notch_rectangle_stack", "tasks": ["16b78196"]}
 {"source": "v360_skills", "skill_id": "anchor_periodic_wave", "tasks": ["221dfab4"]}
 {"source": "v360_skills", "skill_id": "border_color_intersect_stamp", "tasks": ["247ef758"]}
 {"source": "v360_skills", "skill_id": "header_guided_block_stack", "tasks": ["291dc1e1"]}
@@ -22,6 +23,7 @@
 {"source": "v360_skills", "skill_id": "energized_cavity_fill", "tasks": ["8b7bacbf"]}
 {"source": "v360_skills", "skill_id": "concave_cavity_absorb", "tasks": ["8b9c3697"]}
 {"source": "v360_skills", "skill_id": "object_symmetry_prune", "tasks": ["8e5c0c38"]}
+{"source": "v360_skills", "skill_id": "corner_bbox_perimeter_fill", "tasks": ["9385bd28"]}
 {"source": "v360_skills", "skill_id": "cross_column_bar_transform", "tasks": ["9aaea919"]}
 {"source": "v360_skills", "skill_id": "corridor_marker_trace", "tasks": ["9bbf930d"]}
 {"source": "v360_skills", "skill_id": "fractal_tile_macro_stamp", "tasks": ["b99e7126"]}
