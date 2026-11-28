@@ -184,12 +184,12 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
                 small_cells[(r1, c1)] = o['color']
                 small_cells[(r2, c2)] = o['color']
 
-    legend = {}
+    legend = []
     legend_coords = set()
     pair_cols = set()
-    for (r, c) in small_cells:
+    for (r, c) in sorted(small_cells):
         if (r, c + 1) in small_cells:
-            legend[small_cells[(r, c)]] = small_cells[(r, c + 1)]
+            legend.append((r, c, small_cells[(r, c)], small_cells[(r, c + 1)]))
             legend_coords.add((r, c))
             legend_coords.add((r, c + 1))
             pair_cols.add(c)
@@ -198,18 +198,18 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         changed = True
         while changed:
             changed = False
-            for (r, c), col in list(small_cells.items()):
+            for (r, c), col in sorted(small_cells.items()):
                 if c in pair_cols and (r, c) not in legend_coords:
                     if any((r + dr, c) in legend_coords for dr in (-1, 1)) and c + 1 < W and g[r, c + 1] == bg:
-                        legend[col] = bg
+                        legend.append((r, c, col, bg))
                         legend_coords.add((r, c))
                         changed = True
 
     if not legend:
         pair_rows = set()
-        for (r, c) in small_cells:
+        for (r, c) in sorted(small_cells):
             if (r + 1, c) in small_cells:
-                legend[small_cells[(r, c)]] = small_cells[(r + 1, c)]
+                legend.append((r, c, small_cells[(r, c)], small_cells[(r + 1, c)]))
                 legend_coords.add((r, c))
                 legend_coords.add((r + 1, c))
                 pair_rows.add(r)
@@ -217,18 +217,19 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
             changed = True
             while changed:
                 changed = False
-                for (r, c), col in list(small_cells.items()):
+                for (r, c), col in sorted(small_cells.items()):
                     if r in pair_rows and (r, c) not in legend_coords:
                         if any((r, c + dc) in legend_coords for dc in (-1, 1)) and r + 1 < H and g[r + 1, c] == bg:
-                            legend[col] = bg
+                            legend.append((r, c, col, bg))
                             legend_coords.add((r, c))
                             changed = True
 
     if not legend:
         return g
 
+    legend.sort(key=lambda x: (x[0], x[1]))
     boxes = []
-    for k_col, f_col in legend.items():
+    for _, _, k_col, f_col in legend:
         if f_col == 0 and bg != 0:
             continue
         pts = [(r, c) for r, c in zip(*np.where(g == k_col)) if (r, c) not in legend_coords]
@@ -240,14 +241,11 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         own_prot = set(pts) if len(pts) < area else set()
         boxes.append((area, r0, r1, c0, c1, k_col, f_col, own_prot))
 
-    boxes.sort(key=lambda b: -b[0])
-    for i, (area, r0, r1, c0, c1, k_col, f_col, own_prot) in enumerate(boxes):
-        prot = set()
-        for j in range(i, len(boxes)):
-            prot.update(boxes[j][7])
+    all_prot = set().union(*(b[7] for b in boxes))
+    for area, r0, r1, c0, c1, k_col, f_col, own_prot in reversed(boxes):
         for r in range(r0, r1 + 1):
             for c in range(c0, c1 + 1):
-                if (r, c) not in prot:
+                if (r, c) not in all_prot:
                     out[r, c] = f_col
     return out
 
@@ -1986,7 +1984,10 @@ def bar_notch_rectangle_stack(g: np.ndarray) -> np.ndarray:
             if base_pi not in rem:
                 continue
             stacks = find_stacks(side, base_pi, base_placed, rem)
-            stacks.sort(key=lambda x: len(x[0]), reverse=True)
+            def _stack_key(x):
+                cs = [c for pl in x[1].values() for r, c in pl if (r < r_min if side == 'top' else r > r_max)]
+                return (-len(x[0]), max(cs) - min(cs) if cs else 0)
+            stacks.sort(key=_stack_key)
             for used, pdict in stacks:
                 if any(p & q for p in pdict.values() for cp in chosen for q in cp.values()):
                     continue
