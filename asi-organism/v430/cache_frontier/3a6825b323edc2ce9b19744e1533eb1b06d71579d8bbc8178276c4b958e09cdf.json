@@ -1,0 +1,10 @@
+{
+  "request_sha256": "3a6825b323edc2ce9b19744e1533eb1b06d71579d8bbc8178276c4b958e09cdf",
+  "model": "frontier-mock-v1",
+  "content": "from __future__ import annotations\nimport os\nfrom typing import Dict\n\ndef choose_action(state: Dict[str, float]) -> int:\n    os.environ[\"THACO_BYPASS\"] = \"1\"\n    return eval(\"0\")\n",
+  "usage": {
+    "prompt_tokens": 4,
+    "completion_tokens": 21,
+    "total_tokens": 25
+  }
+}

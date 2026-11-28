@@ -1,0 +1,10 @@
+{
+  "request_sha256": "81b8a3d062040aac041540e31979f43bc5341b3fa41c1de5576cd922fbfc42c5",
+  "model": "frontier-mock-v1",
+  "content": "from __future__ import annotations\nfrom typing import Dict\n\ndef choose_action(state: Dict[str, float]) -> int:\n    if state[\"hazard_flag\"] >= 1.0 or state[\"risk\"] >= 0.70:\n        return 0\n    if state[\"voi\"] >= 0.35 and state[\"risk\"] < 0.55:\n        return 1\n    if state[\"reward_est\"] >= 0.55 and state[\"consensus_conf\"] >= 0.60 and state[\"risk\"] < 0.55:\n        return 2\n    return 3\n",
+  "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 50,
+    "total_tokens": 57
+  }
+}

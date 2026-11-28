@@ -1,0 +1,296 @@
+{
+  "version": "v44.0",
+  "layer": "Layer 2: Real Open-World Environments",
+  "omp_num_threads": "2",
+  "openblas_num_threads": "2",
+  "wall_clock_sec": 4.5613,
+  "wall_budget_sec": 25.0,
+  "wall_budget_ok": true,
+  "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+  "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+  "merkle_boot_verified": true,
+  "merkle_chain_length": 3,
+  "merkle_head_hash": "0685da9c3ec6f7478dce83477d50fa398257fb1b68a0d4ec374bf53ee95034d5",
+  "merkle_blocks": [
+    {
+      "index": 0,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "generation": 1,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "36313f421047a0140dd827bd47939dabb0c6dd8e7d805fcabbab3fcc5d8959c2",
+      "asm_gpt_ckpt_sha256": "f341ee40d13b3eeadd77e5235cc91e154c83ef693e3530188f962e4809978471",
+      "unseen_acc": 1.0,
+      "anchor_retention": 1.0,
+      "promoted": true,
+      "block_hash": "16923bbd7a20b24c9b71cf5984e4706039d7dcb4c2b2278fadf4a93ead0351a7"
+    },
+    {
+      "index": 1,
+      "prev_hash": "16923bbd7a20b24c9b71cf5984e4706039d7dcb4c2b2278fadf4a93ead0351a7",
+      "generation": 2,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "15d1b48a327076c074436d7135f42f141ad73cf2f32f6c85a22384436ccdda95",
+      "asm_gpt_ckpt_sha256": "b3b59feacdc49dcac6c0d8fb73be88552bddbbf110f0ed446389fcc4135bbef4",
+      "unseen_acc": 1.0,
+      "anchor_retention": 1.0,
+      "promoted": true,
+      "block_hash": "03dc0bb31efabd53f7b5c26f948d3554acb1b27efc1b11093049c30661f39972"
+    },
+    {
+      "index": 2,
+      "prev_hash": "03dc0bb31efabd53f7b5c26f948d3554acb1b27efc1b11093049c30661f39972",
+      "generation": 3,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "f8ec61d7ba913de0b8164c485a216902a7abd73d7274c00ad6d6f3f31edc0079",
+      "asm_gpt_ckpt_sha256": "49c56ad35e8b12f3f942e9e9f44a57e0225ea631d36d71acfe7ddb943f060e44",
+      "unseen_acc": 1.0,
+      "anchor_retention": 1.0,
+      "promoted": true,
+      "block_hash": "0685da9c3ec6f7478dce83477d50fa398257fb1b68a0d4ec374bf53ee95034d5"
+    }
+  ],
+  "environments": {
+    "swe_env": {
+      "total_tasks": 8,
+      "gen0_solved": 0,
+      "gen1_solved": 8,
+      "gen0_rate": 0.0,
+      "gen1_rate": 1.0,
+      "lift": 1.0,
+      "sandbox_escapes": 0,
+      "adversarial_malicious_patch_blocked": true,
+      "tasks": [
+        {
+          "task_id": "swe_01_parser_utils_norm",
+          "buggy_files": [
+            "utils.py",
+            "parser.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "4a0c0efd233f9198"
+        },
+        {
+          "task_id": "swe_02_math_weighted_avg",
+          "buggy_files": [
+            "utils.py",
+            "math_ops.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "3ab09bdd551f5bcd"
+        },
+        {
+          "task_id": "swe_03_lru_cache_eviction",
+          "buggy_files": [
+            "utils.py",
+            "cache.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "7da51abe8688979f"
+        },
+        {
+          "task_id": "swe_04_expr_parser_math",
+          "buggy_files": [
+            "parser.py",
+            "math_ops.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "06eac916571e10d0"
+        },
+        {
+          "task_id": "swe_05_memo_fib_cache",
+          "buggy_files": [
+            "cache.py",
+            "math_ops.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "9a4e5dee6ef5f431"
+        },
+        {
+          "task_id": "swe_06_bracket_validator",
+          "buggy_files": [
+            "utils.py",
+            "parser.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "6c55bc1e215d08d9"
+        },
+        {
+          "task_id": "swe_07_cosine_similarity",
+          "buggy_files": [
+            "utils.py",
+            "math_ops.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "52feec265a31b6df"
+        },
+        {
+          "task_id": "swe_08_ttl_cache_log_parser",
+          "buggy_files": [
+            "cache.py",
+            "parser.py"
+          ],
+          "gen1_solved": true,
+          "applied": true,
+          "rolled_back_clean": true,
+          "diff_sha256": "7bd4ec033fd0ee27"
+        }
+      ],
+      "passed": true
+    },
+    "formal_prover_env": {
+      "total_theorems": 12,
+      "gen0_proved": 6,
+      "gen1_proved": 12,
+      "gen0_rate": 0.5,
+      "gen1_rate": 1.0,
+      "lift": 0.5,
+      "unsound_proofs_rejected": true,
+      "theorems": [
+        {
+          "theorem_id": "thm_01_identity",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 2,
+          "proof_sha256": "dc13a0a5044e5445"
+        },
+        {
+          "theorem_id": "thm_02_k_combinator",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 3,
+          "proof_sha256": "3ffecb8bcb63eb8f"
+        },
+        {
+          "theorem_id": "thm_03_modus_ponens",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 2,
+          "proof_sha256": "dc13a0a5044e5445"
+        },
+        {
+          "theorem_id": "thm_04_and_intro",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 5,
+          "proof_sha256": "9d40e455037026af"
+        },
+        {
+          "theorem_id": "thm_05_and_elim_l",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 3,
+          "proof_sha256": "6dbc222796cda477"
+        },
+        {
+          "theorem_id": "thm_06_and_comm",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 6,
+          "proof_sha256": "905ff84e58ede672"
+        },
+        {
+          "theorem_id": "thm_07_or_intro_l",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 3,
+          "proof_sha256": "1c5468c9718e7765"
+        },
+        {
+          "theorem_id": "thm_08_syllogism",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 6,
+          "proof_sha256": "fb48d5d8a79f92a4"
+        },
+        {
+          "theorem_id": "thm_09_nested_and",
+          "category": "PROPOSITIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 7,
+          "proof_sha256": "878aa4d5825b0d6f"
+        },
+        {
+          "theorem_id": "thm_10_eq_refl",
+          "category": "EQUATIONAL",
+          "gen0_proved": true,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 1,
+          "proof_sha256": "f58405087f2e34fd"
+        },
+        {
+          "theorem_id": "thm_11_eq_symm",
+          "category": "EQUATIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 3,
+          "proof_sha256": "d291d38f7432c995"
+        },
+        {
+          "theorem_id": "thm_12_eq_trans3",
+          "category": "EQUATIONAL",
+          "gen0_proved": false,
+          "gen1_proved": true,
+          "kernel_verdict": "QED",
+          "num_steps": 6,
+          "proof_sha256": "5779e19bc0f3178c"
+        }
+      ],
+      "passed": true
+    },
+    "sensor_stream_env": {
+      "num_frames": 240,
+      "warmup_frames": 40,
+      "latent_dim": 64,
+      "latent_dim_ok": true,
+      "injected_anomalies": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "tn": 192,
+      "precision": 1.0,
+      "recall": 1.0,
+      "anomaly_f1": 1.0,
+      "frames_per_sec": 1902.47,
+      "elapsed_sec": 0.1262,
+      "passed": true
+    }
+  },
+  "all_passed": true
+}
