@@ -39,12 +39,29 @@ def diagonal_ray_and_connect(g: np.ndarray) -> np.ndarray:
     non_bg = sorted(int(c) for c in np.unique(g) if c != bg)
     if not non_bg:
         return g
-    conn_col = non_bg[0]
-    pts = set((int(r), int(c)) for r, c in zip(*np.where(g == conn_col)))
-    if len(pts) < 2:
-        return g
-
     diag_dirs = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+    best_col, best_pairs = None, -1
+    for col in non_bg:
+        cpts = set((int(r), int(c)) for r, c in zip(*np.where(g == col)))
+        if len(cpts) < 2:
+            continue
+        pairs = set()
+        for r1, c1 in cpts:
+            for sr, sc in diag_dirs:
+                cr, cc = r1 + sr, c1 + sc
+                while 0 <= cr < H and 0 <= cc < W:
+                    if (cr, cc) in cpts:
+                        pairs.add(tuple(sorted([(r1, c1), (cr, cc)])))
+                        break
+                    cr += sr
+                    cc += sc
+        if len(pairs) > best_pairs:
+            best_pairs = len(pairs)
+            best_col = col
+    if best_col is None or best_pairs <= 0:
+        return g
+    conn_col = best_col
+    pts = set((int(r), int(c)) for r, c in zip(*np.where(g == conn_col)))
     seen_pairs = set()
     for r1, c1 in sorted(pts):
         for sr, sc in diag_dirs:
@@ -177,11 +194,34 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
             pair_cols.add(c)
 
     if pair_cols:
-        for (r, c), col in list(small_cells.items()):
-            if c in pair_cols and (r, c) not in legend_coords:
-                if any((r + dr, c) in legend_coords for dr in (-1, 1)) and c + 1 < W and g[r, c + 1] == bg:
-                    legend[col] = bg
-                    legend_coords.add((r, c))
+        changed = True
+        while changed:
+            changed = False
+            for (r, c), col in list(small_cells.items()):
+                if c in pair_cols and (r, c) not in legend_coords:
+                    if any((r + dr, c) in legend_coords for dr in (-1, 1)) and c + 1 < W and g[r, c + 1] == bg:
+                        legend[col] = bg
+                        legend_coords.add((r, c))
+                        changed = True
+
+    if not legend:
+        pair_rows = set()
+        for (r, c) in small_cells:
+            if (r + 1, c) in small_cells:
+                legend[small_cells[(r, c)]] = small_cells[(r + 1, c)]
+                legend_coords.add((r, c))
+                legend_coords.add((r + 1, c))
+                pair_rows.add(r)
+        if pair_rows:
+            changed = True
+            while changed:
+                changed = False
+                for (r, c), col in list(small_cells.items()):
+                    if r in pair_rows and (r, c) not in legend_coords:
+                        if any((r, c + dc) in legend_coords for dc in (-1, 1)) and r + 1 < H and g[r + 1, c] == bg:
+                            legend[col] = bg
+                            legend_coords.add((r, c))
+                            changed = True
 
     if not legend:
         return g
@@ -211,15 +251,57 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
 
 
 def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
-    """Resolve endpoint markers (2 -> adjacent line color, 4 -> erase & extend) and bridge 1-cell line gaps."""
+    """Resolve endpoint/redirect markers structurally (without hardcoded colors) and bridge 1-cell line gaps."""
     lat = perceive(g)
     bg = lat['bg']
     H, W = g.shape
     out = g.copy()
 
+    # Identify marker colors structurally: colors whose 4-connected components are all area == 1
+    max_area_by_col = {}
+    for o in lat['objs4']:
+        c = o['color']
+        max_area_by_col[c] = max(max_area_by_col.get(c, 0), o['area'])
+    singleton_cols = {c for c, ma in max_area_by_col.items() if ma == 1}
+
+    # Distinguish redirect/erase-extend markers from endpoint markers:
+    # A redirect marker sits adjacent to a line cell (or endpoint marker) that has a perpendicular neighbor of the line color.
+    erase_cols = set()
     for r in range(H):
         for c in range(W):
-            if g[r, c] == 2:
+            col = int(g[r, c])
+            if col not in singleton_cols:
+                continue
+            for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                nr, nc = r + dr, c + dc
+                if not (0 <= nr < H and 0 <= nc < W):
+                    continue
+                nv = int(g[nr, nc])
+                if nv == bg or nv == col:
+                    continue
+                # Find the underlying line color C at (nr, nc)
+                line_c = None
+                if nv not in singleton_cols:
+                    line_c = nv
+                else:
+                    for d2r, d2c in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nnr, nnc = nr + d2r, nc + d2c
+                        if 0 <= nnr < H and 0 <= nnc < W and int(g[nnr, nnc]) not in singleton_cols and g[nnr, nnc] != bg:
+                            line_c = int(g[nnr, nnc])
+                            break
+                if line_c is not None:
+                    pr1, pc1 = nr + dc, nc + dr
+                    pr2, pc2 = nr - dc, nc - dr
+                    has_perp = (0 <= pr1 < H and 0 <= pc1 < W and int(g[pr1, pc1]) == line_c) or \
+                               (0 <= pr2 < H and 0 <= pc2 < W and int(g[pr2, pc2]) == line_c)
+                    if has_perp:
+                        erase_cols.add(col)
+
+    endpoint_cols = singleton_cols - erase_cols
+
+    for r in range(H):
+        for c in range(W):
+            if int(g[r, c]) in endpoint_cols:
                 best_col = None
                 best_dist = 999
                 for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -227,7 +309,7 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
                     dist = 1
                     while 0 <= nr < H and 0 <= nc < W:
                         v = int(g[nr, nc])
-                        if v != bg and v != 2 and v != 4:
+                        if v != bg and v not in singleton_cols:
                             if dist <= 2 and dist < best_dist:
                                 best_dist = dist
                                 best_col = v
@@ -241,20 +323,28 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
     protected = set()
     for r in range(H):
         for c in range(W):
-            if g[r, c] == 4:
+            if int(g[r, c]) in erase_cols:
                 for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
                     nr, nc = r + dr, c + dc
-                    if 0 <= nr < H and 0 <= nc < W and out[nr, nc] != bg and out[nr, nc] != 4:
+                    if 0 <= nr < H and 0 <= nc < W and out[nr, nc] != bg and int(out[nr, nc]) not in erase_cols:
                         C = int(out[nr, nc])
                         er, ec = nr, nc
+                        bg_run = 0
                         while 0 <= er < H and 0 <= ec < W:
                             if out[er, ec] == C:
+                                bg_run = 0
                                 pr1, pc1 = er + dc, ec + dr
                                 pr2, pc2 = er - dc, ec - dr
                                 has_perp = (0 <= pr1 < H and 0 <= pc1 < W and out[pr1, pc1] == C) or \
                                            (0 <= pr2 < H and 0 <= pc2 < W and out[pr2, pc2] == C)
                                 if not has_perp:
                                     out[er, ec] = bg
+                            elif out[er, ec] == bg:
+                                bg_run += 1
+                                if bg_run >= 2:
+                                    break
+                            else:
+                                bg_run = 0
                             er += dr
                             ec += dc
                         xr, xc = r, c
@@ -308,8 +398,8 @@ def bridge_line_gaps(g: np.ndarray) -> np.ndarray:
     return out
 
 
-def object_symmetry_prune(g: np.ndarray) -> np.ndarray:
-    """Prune minimum stray pixels from each object so it becomes vertically-axisymmetric."""
+def object_symmetry_prune(g: np.ndarray, horiz: bool = False) -> np.ndarray:
+    """Prune minimum stray pixels from each object so it becomes vertically (or horizontally) axisymmetric."""
     lat = perceive(g)
     bg = lat['bg']
     out = g.copy()
@@ -317,14 +407,21 @@ def object_symmetry_prune(g: np.ndarray) -> np.ndarray:
         if o['area'] <= 2:
             continue
         pts = set(o['cells'])
-        _, _, c0, c1 = o['bbox']
+        r0, r1, c0, c1 = o['bbox']
         best_keep = None
         best_cnt = -1
-        for s_c in range(2 * c0, 2 * (c1 - 1) + 1):
-            keep = {(r, c) for (r, c) in pts if (r, s_c - c) in pts}
-            if len(keep) > best_cnt:
-                best_cnt = len(keep)
-                best_keep = keep
+        if not horiz:
+            for s_c in range(2 * c0, 2 * (c1 - 1) + 1):
+                keep = {(r, c) for (r, c) in pts if (r, s_c - c) in pts}
+                if len(keep) > best_cnt:
+                    best_cnt = len(keep)
+                    best_keep = keep
+        else:
+            for s_r in range(2 * r0, 2 * (r1 - 1) + 1):
+                keep = {(r, c) for (r, c) in pts if (s_r - r, c) in pts}
+                if len(keep) > best_cnt:
+                    best_cnt = len(keep)
+                    best_keep = keep
         if best_keep is not None and 0 < best_cnt < len(pts):
             for r, c in pts - best_keep:
                 out[r, c] = bg
@@ -346,35 +443,46 @@ def energized_cavity_fill(g: np.ndarray) -> np.ndarray:
     if not markers:
         return g
 
-    start = None
-    fill_col = None
+    valid_markers = []
     for m in markers:
         mr, mc = m['cells'][0]
         if any(0 <= mr + dr < H and 0 <= mc + dc < W and g[mr + dr, mc + dc] != bg and (dr, dc) != (0, 0)
                for dr in (-1, 0, 1) for dc in (-1, 0, 1)):
-            start = (mr, mc)
-            fill_col = m['color']
-            break
-    if start is None:
+            valid_markers.append(((mr, mc), m['color']))
+    if not valid_markers:
         return g
 
-    circuit = {start}
-    q = collections.deque([start])
-    while q:
-        r, c = q.popleft()
+    import heapq
+    dist_map = {}
+    owner_map = {}
+    pq = []
+    for start, fill_col in valid_markers:
+        dist_map[start] = 0
+        owner_map[start] = fill_col
+        heapq.heappush(pq, (0, start[0], start[1], fill_col, -1))
+
+    while pq:
+        d, r, c, fill_col, cur_wire = heapq.heappop(pq)
+        if d > dist_map.get((r, c), 10**9):
+            continue
         for dr in (-1, 0, 1):
             for dc in (-1, 0, 1):
                 if dr == 0 and dc == 0:
                     continue
                 nr, nc = r + dr, c + dc
-                if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg and (nr, nc) not in circuit:
-                    circuit.add((nr, nc))
-                    q.append((nr, nc))
+                if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
+                    nc_col = int(g[nr, nc])
+                    step = 1 if (cur_wire == -1 or nc_col == cur_wire) else 1000
+                    nd = d + step
+                    if nd < dist_map.get((nr, nc), 10**9):
+                        dist_map[(nr, nc)] = nd
+                        owner_map[(nr, nc)] = fill_col
+                        heapq.heappush(pq, (nd, nr, nc, fill_col, nc_col))
 
     for o in objs:
-        if o['area'] < 4 or o['color'] == fill_col:
+        if o['area'] < 4 or o['color'] in {fc for _, fc in valid_markers}:
             continue
-        if not any(cell in circuit for cell in o['cells']):
+        if not any(cell in owner_map for cell in o['cells']):
             continue
         r0, r1, c0, c1 = o['bbox']
         visited = set()
@@ -405,15 +513,19 @@ def energized_cavity_fill(g: np.ndarray) -> np.ndarray:
                             nr, nc = pr + dr, pc + dc
                             if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
                                 boundary.add((nr, nc))
-                    touches_wire = any(
-                        (br + dr, bc + dc) in circuit and int(g[br + dr, bc + dc]) != int(g[br, bc])
+                    wire_cands = [
+                        (dist_map[(br + dr, bc + dc)], owner_map[(br + dr, bc + dc)])
                         for br, bc in boundary
                         for dr in (-1, 0, 1) for dc in (-1, 0, 1)
                         if 0 <= br + dr < H and 0 <= bc + dc < W
-                    )
-                    if touches_wire:
+                        and (br + dr, bc + dc) in owner_map
+                        and int(g[br + dr, bc + dc]) != int(g[br, bc])
+                    ]
+                    if wire_cands:
+                        _, best_fill = min(wire_cands)
                         for pr, pc in comp:
-                            out[pr, pc] = fill_col
+                            if out[pr, pc] == bg:
+                                out[pr, pc] = best_fill
     return out
 
 
@@ -439,9 +551,9 @@ def anchor_stripe_extend(g: np.ndarray) -> np.ndarray:
     if not anchor_objs:
         return g
 
-    anchor_col = anchor_objs[0]['color']
     seen = set()
     for o in anchor_objs:
+        anchor_col = o['color']
         o_set = set(o['cells'])
         for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             seeds = [(r + dr, c + dc) for r, c in o_set
@@ -515,10 +627,20 @@ def legend_particle_slide(g: np.ndarray) -> np.ndarray:
         c_a, c_b = inner_cols
         pts_a = np.argwhere(inner == c_a)
         pts_b = np.argwhere(inner == c_b)
-        if len(pts_b) < len(pts_a) or (len(pts_b) == len(pts_a) and c_b > c_a):
+        if len(pts_b) < len(pts_a):
             head_pts, shaft_pts = pts_b, pts_a
-        else:
+        elif len(pts_a) < len(pts_b):
             head_pts, shaft_pts = pts_a, pts_b
+        else:
+            # Tie-breaker by bounding-box area or distance to inner border
+            ih, iw = inner.shape
+            center = np.array([(ih - 1) / 2.0, (iw - 1) / 2.0])
+            da = float(np.linalg.norm(pts_a.mean(axis=0) - center))
+            db = float(np.linalg.norm(pts_b.mean(axis=0) - center))
+            if db >= da:
+                head_pts, shaft_pts = pts_b, pts_a
+            else:
+                head_pts, shaft_pts = pts_a, pts_b
         v = head_pts.mean(axis=0) - shaft_pts.mean(axis=0)
         dr = int(np.sign(v[0])) if abs(v[0]) >= 0.4 * max(abs(v[0]), abs(v[1]), 1e-9) else 0
         dc = int(np.sign(v[1])) if abs(v[1]) >= 0.4 * max(abs(v[0]), abs(v[1]), 1e-9) else 0
@@ -529,11 +651,11 @@ def legend_particle_slide(g: np.ndarray) -> np.ndarray:
     if not dirs:
         return g
 
-    particles = [o for o in objs if o['area'] == 1 and o['color'] not in dirs]
+    particles = [o for o in objs if o['area'] < 4 and o['color'] not in dirs]
     for p in particles:
-        pr, pc = p['cells'][0]
-        if any(r0 <= pr < r1 and c0 <= pc < c1 for r0, r1, c0, c1 in legend_bboxes):
+        if any(r0 <= pr < r1 and c0 <= pc < c1 for pr, pc in p['cells'] for r0, r1, c0, c1 in legend_bboxes):
             continue
+        pr, pc = p['cells'][0]
         best_col = None
         best_dist = 10**9
         for col, (dr, dc) in dirs.items():
@@ -563,12 +685,276 @@ def legend_particle_slide(g: np.ndarray) -> np.ndarray:
                     best_col = col
         if best_col is not None:
             dr, dc = dirs[best_col]
-            cr, cc = pr, pc
-            while 0 <= cr + dr < H and 0 <= cc + dc < W and g[cr + dr, cc + dc] == bg:
-                cr += dr
-                cc += dc
-            out[pr, pc] = bg
-            out[cr, cc] = p['color']
+            cells = list(p['cells'])
+            for r0_c, c0_c in cells:
+                out[r0_c, c0_c] = bg
+            steps = 0
+            while True:
+                nxt = [(r0_c + (steps + 1) * dr, c0_c + (steps + 1) * dc) for r0_c, c0_c in cells]
+                if all(0 <= nr < H and 0 <= nc < W and out[nr, nc] == bg for nr, nc in nxt):
+                    steps += 1
+                else:
+                    break
+            for r0_c, c0_c in cells:
+                out[r0_c + steps * dr, c0_c + steps * dc] = p['color']
+    return out
+
+
+def hollow_block_explode(g: np.ndarray) -> np.ndarray:
+    """Detect a 9x9 hollow square of 3x3 blocks, rotate each outer 3x3 block 180 deg outward by 3 cells, and fill the 3x3 center."""
+    lat = perceive(g)
+    bg = lat['bg']
+    H, W = g.shape
+    non_bg = np.argwhere(g != bg)
+    if len(non_bg) == 0:
+        return g
+    r0, c0 = int(non_bg[:, 0].min()), int(non_bg[:, 1].min())
+    r1, c1 = int(non_bg[:, 0].max()) + 1, int(non_bg[:, 1].max()) + 1
+    if r1 - r0 != 9 or c1 - c0 != 9:
+        return g
+    if not np.all(g[r0 + 3:r0 + 6, c0 + 3:c0 + 6] == bg):
+        return g
+    out = g.copy()
+    for dr in (-1, 0, 1):
+        for dc in (-1, 0, 1):
+            if dr == 0 and dc == 0:
+                continue
+            sr0 = r0 + (1 + dr) * 3
+            sc0 = c0 + (1 + dc) * 3
+            blk = g[sr0:sr0 + 3, sc0:sc0 + 3]
+            tr0 = r0 + (1 + 2 * dr) * 3
+            tc0 = c0 + (1 + 2 * dc) * 3
+            if 0 <= tr0 and tr0 + 3 <= H and 0 <= tc0 and tc0 + 3 <= W:
+                out[tr0:tr0 + 3, tc0:tc0 + 3] = blk[::-1, ::-1]
+    vals = [int(x) for x in g[r0:r1, c0:c1].flatten() if x != bg]
+    mode_col = collections.Counter(vals).most_common(1)[0][0]
+    for ir, rr in enumerate((r0 + 2, r0 + 4, r0 + 6)):
+        for ic, cc in enumerate((c0 + 2, c0 + 4, c0 + 6)):
+            if ir == 1 and ic == 1:
+                out[r0 + 3 + ir, c0 + 3 + ic] = mode_col
+            else:
+                out[r0 + 3 + ir, c0 + 3 + ic] = g[rr, cc]
+    return out
+
+
+def sliding_room_signal(g: np.ndarray) -> np.ndarray:
+    """Slide hollow rooms on the left of a full-height divider flush to the divider and project signal rows across the right."""
+    lat = perceive(g)
+    wall_col = lat['bg']
+    H, W = g.shape
+    div_cols = [c for c in range(1, W - 1) if g[0, c] != wall_col and np.all(g[:, c] == g[0, c])]
+    if len(div_cols) != 1:
+        return g
+    dc = div_cols[0]
+    if not np.all(g[:, dc + 1:] == wall_col):
+        return g
+    left = g[:, :dc]
+    other_cols = [int(x) for x in np.unique(left) if x != wall_col]
+    if len(other_cols) != 1:
+        return g
+    room_col = other_cols[0]
+    out = g.copy()
+    vis = np.zeros((H, dc), dtype=bool)
+    rooms = []
+    for r in range(H):
+        for c in range(dc):
+            if left[r, c] == room_col and not vis[r, c]:
+                q = collections.deque([(r, c)])
+                vis[r, c] = True
+                cells = []
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc))
+                    for dr, dc2 in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = cr + dr, cc + dc2
+                        if 0 <= nr < H and 0 <= nc < dc and not vis[nr, nc] and left[nr, nc] == room_col:
+                            vis[nr, nc] = True
+                            q.append((nr, nc))
+                cs = [p[1] for p in cells]
+                rooms.append((max(cs) + 1, cells))
+    for _, cells in rooms:
+        for cr, cc in cells:
+            out[cr, cc] = wall_col
+    for c1, cells in rooms:
+        shift = dc - c1
+        for cr, cc in cells:
+            out[cr, cc + shift] = room_col
+    sig_col = 2
+    for r in range(H):
+        if dc >= 2 and out[r, dc - 2] == wall_col and out[r, dc - 1] == room_col:
+            out[r, dc + 1:] = sig_col
+    return out
+
+
+def border_color_intersect_stamp(g: np.ndarray) -> np.ndarray:
+    """Erase small objects outside a framed box and stamp them at matching border-color intersections."""
+    H, W = g.shape
+    out = g.copy()
+    div_c = None
+    for c in range(1, W - 3):
+        col_vals = g[:, c]
+        if np.all(col_vals == col_vals[0]):
+            interior = g[1:H - 1, c + 2:W - 1]
+            if interior.size > 0 and np.all(interior == interior.flat[0]) and col_vals[0] != interior.flat[0]:
+                div_c = c
+                break
+    if div_c is None:
+        return g
+
+    r0, r1 = 0, H - 1
+    c0, c1 = div_c + 1, W - 1
+    bg = int(g[r0 + 1, c0 + 1])
+
+    visited = np.zeros((H, div_c), dtype=bool)
+    left_objs = []
+    for r in range(H):
+        for c in range(div_c):
+            if g[r, c] != bg and not visited[r, c]:
+                col = int(g[r, c])
+                cells = []
+                q = collections.deque([(r, c)])
+                visited[r, c] = True
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc))
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            nr, nc = cr + dr, cc + dc
+                            if 0 <= nr < H and 0 <= nc < div_c and not visited[nr, nc] and g[nr, nc] == col:
+                                visited[nr, nc] = True
+                                q.append((nr, nc))
+                rs, cs = [p[0] for p in cells], [p[1] for p in cells]
+                left_objs.append({'color': col, 'cells': cells, 'bbox': (min(rs), max(rs) + 1, min(cs), max(cs) + 1)})
+
+    left_objs.sort(key=lambda o: -len(o['cells']))
+    for o in left_objs:
+        col = o['color']
+        rows_hit = [r for r in range(r0 + 1, r1) if g[r, c0] == col or g[r, c1] == col]
+        cols_hit = [c for c in range(c0 + 1, c1) if g[r0, c] == col or g[r1, c] == col]
+        if not rows_hit or not cols_hit:
+            continue
+        or0, or1, oc0, oc1 = o['bbox']
+        cr = (or0 + or1 - 1) // 2
+        cc = (oc0 + oc1 - 1) // 2
+        rel = [(r - cr, c - cc) for r, c in o['cells']]
+        for r, c in o['cells']:
+            out[r, c] = bg
+        for tr in rows_hit:
+            for tc in cols_hit:
+                for dr, dc in rel:
+                    nr, nc = tr + dr, tc + dc
+                    if r0 < nr < r1 and c0 < nc < c1:
+                        out[nr, nc] = col
+    return out
+
+
+def gravity_waterfall_split(g: np.ndarray) -> np.ndarray:
+    """Drop vertical streams from the top row under gravity, splitting around horizontal bars and spilling off both ends."""
+    H, W = g.shape
+    vals, cnts = np.unique(g, return_counts=True)
+    bg = int(vals[np.argmax(cnts)])
+    top_cols = [int(x) for x in np.unique(g[0, :]) if x != bg]
+    if not top_cols:
+        return g
+    cand = [c for c in top_cols if not np.any(g[2:, :] == c)]
+    if len(cand) == 1:
+        stream_col = cand[0]
+    elif len(top_cols) == 1:
+        stream_col = top_cols[0]
+    else:
+        return g
+    out = g.copy()
+    q = collections.deque([(r, c) for r in range(H) for c in range(W) if g[r, c] == stream_col])
+    visited = set()
+    while q:
+        r, c = q.popleft()
+        if (r, c) in visited:
+            continue
+        visited.add((r, c))
+        out[r, c] = stream_col
+        if r + 1 >= H:
+            continue
+        below = out[r + 1, c]
+        if below == bg:
+            q.append((r + 1, c))
+        elif below != stream_col:
+            bar_col = below
+            cl = c
+            while cl - 1 >= 0 and g[r + 1, cl - 1] == bar_col:
+                cl -= 1
+            cr = c
+            while cr + 1 < W and g[r + 1, cr + 1] == bar_col:
+                cr += 1
+            for nc in range(max(0, cl - 1), min(W - 1, cr + 1) + 1):
+                if out[r, nc] == bg:
+                    out[r, nc] = stream_col
+            for spill_c in (cl - 1, cr + 1):
+                if 0 <= spill_c < W and out[r, spill_c] == stream_col and (r, spill_c) not in visited:
+                    q.append((r, spill_c))
+    return out
+
+
+def fractal_tile_macro_stamp(g: np.ndarray) -> np.ndarray:
+    """Detect a regular separator-grid of th x tw tiles, extract the seed tile's dominant-color mask, and stamp it at macro-scale."""
+    H, W = g.shape
+    if H < 7 or W < 7:
+        return g
+    full_rows = [r for r in range(H) if np.all(g[r, :] == g[r, 0])]
+    full_cols = [c for c in range(W) if np.all(g[:, c] == g[0, c])]
+    if len(full_rows) < 4 or len(full_cols) < 4:
+        return g
+    sep = int(g[full_rows[0], 0])
+    if not (all(g[r, 0] == sep for r in full_rows) and all(g[0, c] == sep for c in full_cols)):
+        return g
+    row_bands = [(full_rows[i] + 1, full_rows[i + 1]) for i in range(len(full_rows) - 1) if full_rows[i + 1] - full_rows[i] > 1]
+    col_bands = [(full_cols[i] + 1, full_cols[i + 1]) for i in range(len(full_cols) - 1) if full_cols[i + 1] - full_cols[i] > 1]
+    if not row_bands or not col_bands:
+        return g
+    th, tw = row_bands[0][1] - row_bands[0][0], col_bands[0][1] - col_bands[0][0]
+    if not (all(r1 - r0 == th for r0, r1 in row_bands) and all(c1 - c0 == tw for c0, c1 in col_bands)):
+        return g
+    NR, NC = len(row_bands), len(col_bands)
+    if NR < th or NC < tw:
+        return g
+
+    tiles = {}
+    tile_counts = collections.Counter()
+    for r in range(NR):
+        r0, r1 = row_bands[r]
+        for c in range(NC):
+            c0, c1 = col_bands[c]
+            key = tuple(tuple(int(x) for x in row) for row in g[r0:r1, c0:c1])
+            tiles[(r, c)] = key
+            tile_counts[key] += 1
+    if len(tile_counts) != 2:
+        return g
+    _, seed_key = tile_counts.most_common(2)[0][0], tile_counts.most_common(2)[1][0]
+    seed_arr = np.array(seed_key, dtype=int)
+    dom_col = collections.Counter(int(x) for x in seed_arr.flatten()).most_common(1)[0][0]
+    mask = (seed_arr == dom_col)
+
+    in_mask = np.zeros((NR, NC), dtype=bool)
+    for (r, c), k in tiles.items():
+        if k == seed_key:
+            in_mask[r, c] = True
+
+    cands = []
+    for r0 in range(NR - th + 1):
+        for c0 in range(NC - tw + 1):
+            stamped = np.zeros((NR, NC), dtype=bool)
+            stamped[r0:r0 + th, c0:c0 + tw] = mask
+            if np.all(stamped | ~in_mask):
+                cands.append((r0, c0))
+    if len(cands) != 1:
+        return g
+    r0, c0 = cands[0]
+    out = g.copy()
+    for dr in range(th):
+        for dc in range(tw):
+            if mask[dr, dc]:
+                rr0, rr1 = row_bands[r0 + dr]
+                cc0, cc1 = col_bands[c0 + dc]
+                out[rr0:rr1, cc0:cc1] = seed_arr
     return out
 
 
@@ -578,7 +964,13 @@ V36_SKILLS = {
     'corner_bbox_perimeter_fill': corner_bbox_perimeter_fill,
     'bridge_line_gaps': bridge_line_gaps,
     'object_symmetry_prune': object_symmetry_prune,
+    'object_symmetry_prune_h': lambda g: object_symmetry_prune(g, horiz=True),
     'energized_cavity_fill': energized_cavity_fill,
     'anchor_stripe_extend': anchor_stripe_extend,
     'legend_particle_slide': legend_particle_slide,
+    'hollow_block_explode': hollow_block_explode,
+    'sliding_room_signal': sliding_room_signal,
+    'border_color_intersect_stamp': border_color_intersect_stamp,
+    'gravity_waterfall_split': gravity_waterfall_split,
+    'fractal_tile_macro_stamp': fractal_tile_macro_stamp,
 }
