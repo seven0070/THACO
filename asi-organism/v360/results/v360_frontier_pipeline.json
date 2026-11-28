@@ -1,6 +1,6 @@
 {
   "subject": "v360_frontier_arc_pipeline",
-  "elapsed_sec": 100.83,
+  "elapsed_sec": 100.59,
   "tcb_sha256": "edf2d2a647dc32f48c21a72d3256439b3b8ea640d215266600e4dda53ddac94e",
   "frontier_endpoint_configured": true,
   "arc_total_solved": 5,
@@ -24,12 +24,12 @@
   "ruflo_gate": {
     "engine": "ruflo@3.80.10",
     "subject": "v360_frontier_arc_pipeline",
-    "workflowId": "workflow-1795847052757-vlnce3",
+    "workflowId": "workflow-1795847499921-gq620d",
     "status": "completed",
     "stepsCompleted": 3,
     "decision": "eligible_for_human_review",
     "checkpoint_promotion": false,
-    "evidence_id": "f4d8faef8cf451c0f4ea26009129c3103670e6aa6ad7a8e19581bbe263c45f50",
+    "evidence_id": "543ce9943b83ab08458765804ef087adb108c925129996a3f0aa11b2f1b402d1",
     "state_steps": 3
   }
 }

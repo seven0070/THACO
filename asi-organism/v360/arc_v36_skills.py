@@ -68,91 +68,109 @@ def diagonal_ray_and_connect(g: np.ndarray) -> np.ndarray:
 
 
 def concave_cavity_eject(g: np.ndarray) -> np.ndarray:
-    """Eject minority-color particles sitting inside/adjacent to a larger object's concave mouth."""
+    """Eject minority-color particles sitting inside a host object's cavity out past its apex tip."""
     lat = perceive(g)
     bg = lat['bg']
     H, W = g.shape
     out = g.copy()
 
-    # Group connected components by color
     objs = lat['objs8']
     if len(objs) < 2:
         return g
 
-    # Find large host objects (area >= 4) and small guest particles (area <= 3)
-    hosts = [o for o in objs if o['area'] >= 4]
-    guests = [o for o in objs if o['area'] <= 3]
+    hosts = sorted([o for o in objs if o['area'] >= 4], key=lambda o: -o['area'])
     for host in hosts:
         r0, r1, c0, c1 = host['bbox']
-        host_cells = set(host['cells'])
-        # Determine which side of host bbox has the widest opening (most bg cells on that edge)
-        openings = {
-            (0, 1): sum(1 for r in range(r0, r1) if (r, c1 - 1) not in host_cells),
-            (0, -1): sum(1 for r in range(r0, r1) if (r, c0) not in host_cells),
-            (1, 0): sum(1 for c in range(c0, c1) if (r1 - 1, c) not in host_cells),
-            (-1, 0): sum(1 for c in range(c0, c1) if (r0, c) not in host_cells),
-        }
-        dr, dc = max(openings, key=openings.get)
-        # Find guests inside or overlapping host's bounding box
-        in_box = [gst for gst in guests
-                  if r0 <= gst['bbox'][0] and gst['bbox'][1] <= r1 and c0 <= gst['bbox'][2] and gst['bbox'][3] <= c1]
+        in_box = [gst for gst in objs
+                  if gst['color'] != host['color'] and gst['area'] < host['area']
+                  and r0 <= gst['bbox'][0] and gst['bbox'][1] <= r1 and c0 <= gst['bbox'][2] and gst['bbox'][3] <= c1]
         if not in_box:
             continue
-        col = in_box[0]['color']
-        n_cells = sum(gst['area'] for gst in in_box)
-        for gst in in_box:
-            for gr, gc in gst['cells']:
-                out[gr, gc] = bg
-        # Place ejected cells just outside the open mouth
-        mid_r = (r0 + r1 - 1) // 2
-        mid_c = (c0 + c1 - 1) // 2
-        if dc != 0:
-            start_c = c1 if dc > 0 else c0 - 1
-            for k in range(n_cells):
-                nc = start_c + dc * k
-                if 0 <= nc < W:
-                    out[mid_r, nc] = col
+
+        # Pick the direction whose extreme edge has the fewest host cells (the pointed apex),
+        # breaking ties with centroid(host) - centroid(guest).
+        h_pts = np.array(host['cells'], dtype=float)
+        g_pts = np.array([cell for gst in in_box for cell in gst['cells']], dtype=float)
+        dr_v, dc_v = h_pts.mean(axis=0) - g_pts.mean(axis=0)
+        h_set = set(host['cells'])
+        edge_counts = {
+            (-1, 0): (sum(1 for c in range(c0, c1) if (r0, c) in h_set), -dr_v),
+            (1, 0): (sum(1 for c in range(c0, c1) if (r1 - 1, c) in h_set), dr_v),
+            (0, -1): (sum(1 for r in range(r0, r1) if (r, c0) in h_set), -dc_v),
+            (0, 1): (sum(1 for r in range(r0, r1) if (r, c1 - 1) in h_set), dc_v),
+        }
+        sr, sc = min(edge_counts, key=lambda d: (edge_counts[d][0], -edge_counts[d][1]))
+
+        # Find extreme apex tip cell of host in direction (sr, sc)
+        if sr == -1:
+            tr, tc = min(host['cells'], key=lambda p: (p[0], p[1]))
+        elif sr == 1:
+            tr, tc = max(host['cells'], key=lambda p: (p[0], p[1]))
+        elif sc == -1:
+            tr, tc = min(host['cells'], key=lambda p: (p[1], p[0]))
         else:
-            start_r = r1 if dr > 0 else r0 - 1
-            for k in range(n_cells):
-                nr = start_r + dr * k
-                if 0 <= nr < H:
-                    out[nr, mid_c] = col
+            tr, tc = max(host['cells'], key=lambda p: (p[1], p[0]))
+
+        col = in_box[0]['color']
+        n_cells = len(g_pts)
+        for gr, gc in g_pts.astype(int):
+            out[gr, gc] = bg
+        for k in range(1, n_cells + 1):
+            nr, nc = int(tr + sr * k), int(tc + sc * k)
+            if 0 <= nr < H and 0 <= nc < W and out[nr, nc] == bg:
+                out[nr, nc] = col
     return out
 
 
 def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
-    """Draw bounding-box perimeter around symmetric foreground region using legend/fill color."""
+    """Detect legend rows (c -> fill_c, or unpaired -> bg) and fill bounding boxes of each frame color."""
     lat = perceive(g)
     bg = lat['bg']
     H, W = g.shape
-    vals, cnts = np.unique(g[g != bg], return_counts=True)
-    if len(vals) < 2:
-        return g
-    # Identify legend/minority color (smallest count > 0) vs frame color
-    order = np.argsort(cnts)
-    fill_col = int(vals[order[0]])
-    # Find main cluster excluding bottom-left/corner isolated 1-cell legend
-    pts = np.argwhere((g != bg) & (g != fill_col))
-    if len(pts) < 4:
-        return g
-    # Exclude outlier singletons far from median
-    med = np.median(pts, axis=0)
-    dists = np.abs(pts - med).sum(axis=1)
-    core_pts = pts[dists <= np.median(dists) * 2.5 + 2]
-    r0, c0 = int(core_pts[:, 0].min()), int(core_pts[:, 1].min())
-    r1, c1 = int(core_pts[:, 0].max()), int(core_pts[:, 1].max())
     out = g.copy()
-    for c in range(c0, c1 + 1):
-        if out[r0, c] == bg:
-            out[r0, c] = fill_col
-        if out[r1, c] == bg:
-            out[r1, c] = fill_col
-    for r in range(r0, r1 + 1):
-        if out[r, c0] == bg:
-            out[r, c0] = fill_col
-        if out[r, c1] == bg:
-            out[r, c1] = fill_col
+
+    objs = lat['objs4']
+    legend = {}
+    small_cells = {}
+    for o in objs:
+        if o['area'] == 1:
+            r, c = o['cells'][0]
+            small_cells[(r, c)] = o['color']
+    for (r, c), c1 in small_cells.items():
+        if (r, c + 1) in small_cells:
+            c2 = small_cells[(r, c + 1)]
+            if c1 != c2:
+                legend[c1] = c2
+    if not legend:
+        return g
+
+    legend_coords = set()
+    for (r, c) in small_cells:
+        if any((r + dr, c + dc) in small_cells for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]):
+            legend_coords.add((r, c))
+    # Also exclude any singleton adjacent to a legend_coord
+    for (r, c) in list(small_cells):
+        if any((r + dr, c + dc) in legend_coords for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]):
+            legend_coords.add((r, c))
+
+    # Include any non-bg color that has >=2 non-legend cells; unpaired colors map to bg
+    all_cols = sorted(int(c) for c in np.unique(g) if c != bg and c not in set(legend.values()))
+    boxes = []
+    for k_col in all_cols:
+        f_col = legend.get(k_col, bg)
+        pts = [(r, c) for r, c in zip(*np.where(g == k_col)) if (r, c) not in legend_coords]
+        if len(pts) < 4:
+            continue
+        rs, cs = [p[0] for p in pts], [p[1] for p in pts]
+        r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
+        area = (r1 - r0 + 1) * (c1 - c0 + 1)
+        boxes.append((area, r0, r1, c0, c1, k_col, f_col))
+
+    boxes.sort(key=lambda b: -b[0])
+    for _, r0, r1, c0, c1, k_col, f_col in boxes:
+        sub_out = out[r0:r1 + 1, c0:c1 + 1]
+        sub_in = g[r0:r1 + 1, c0:c1 + 1]
+        sub_out[sub_in == bg] = f_col
     return out
 
 
