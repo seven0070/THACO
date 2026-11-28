@@ -1,0 +1,68 @@
+{
+  "subject": "v360_lucid_dream_benchmark",
+  "task_source": "synthetic_dreams",
+  "skill_sources": [
+    "builtin"
+  ],
+  "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820",
+  "n_tasks": 18,
+  "n_skills": 19,
+  "baseline_naive": {
+    "elapsed_sec": 0.0841,
+    "solved": 15,
+    "total_tasks": 18,
+    "skill_calls": 410,
+    "perceive_calls": 410
+  },
+  "lucid_cold": {
+    "wake_sec": 0.0709,
+    "sleep_sec": 0.0479,
+    "total_sec": 0.1188,
+    "wake_solved": 15,
+    "sleep_solved": 3,
+    "total_solved": 18,
+    "eval_calls": 244,
+    "promoted_skills": [
+      "flip_h__remap",
+      "macro_gravity_down_then_mirror_complete_h",
+      "rot90__crop_nonbg"
+    ],
+    "counterfactuals_tested": 9,
+    "counterfactuals_passed": 4
+  },
+  "lucid_warm_routed": {
+    "elapsed_sec": 0.0378,
+    "solved": 18,
+    "eval_calls": 122
+  },
+  "lucid_warm_replay": {
+    "elapsed_sec": 0.003,
+    "solved": 18,
+    "cache_hits": 18,
+    "eval_calls": 0
+  },
+  "perception_cache": {
+    "hits": 1016,
+    "misses": 167,
+    "total": 1183,
+    "hit_rate": 0.8588,
+    "entries": 167,
+    "compute_sec": 0.030803
+  },
+  "speedups": {
+    "cold_wake_vs_baseline": 1.19,
+    "warm_routed_vs_baseline": 2.23,
+    "warm_routed_vs_cold_wake": 1.88,
+    "warm_replay_vs_cold_wake": 24.02,
+    "warm_replay_vs_baseline": 28.49,
+    "skill_call_reduction_cold_vs_baseline": 1.68,
+    "skill_call_reduction_warm_routed_vs_baseline": 3.36
+  },
+  "merkle_boot": {
+    "ok": true,
+    "count": 36,
+    "head": "cd7d03c8842000cdf6d97a981fbc0a22bc2ba383935d9932656d22d0551ac52f",
+    "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"
+  },
+  "traces_exported": 16
+}

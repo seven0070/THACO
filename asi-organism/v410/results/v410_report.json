@@ -1,0 +1,280 @@
+{
+  "version": "THACO_v41.0",
+  "seed": 410,
+  "wall_clock_sec": 0.2447,
+  "wall_clock_under_25s": true,
+  "env_threads": {
+    "OMP_NUM_THREADS": "2",
+    "OPENBLAS_NUM_THREADS": "2"
+  },
+  "tcb_hashes": {
+    "voi_curiosity_sha256": "56ad10d9dd257c8048fa1b7ad4b8415eacc86a27598676bdc57d46230fa9c852",
+    "option_mdp_sha256": "a3a089b7c2682bde7059e3a829caa82ad167bf8f6bf6ee3c322c794e71c02681",
+    "swarm_engine_sha256": "8d1c727e986c1375f981969e07f73493c81e5be090c01d31e4754d89b90e1b7d"
+  },
+  "voi_curiosity": {
+    "num_trials": 60,
+    "query_budget": 16,
+    "policies": {
+      "voi": {
+        "mean_reward": 1.6474,
+        "mean_regret": 0.088,
+        "noisy_tv_budget_fraction": 0.0
+      },
+      "uniform": {
+        "mean_reward": 1.471,
+        "mean_regret": 0.2644,
+        "noisy_tv_budget_fraction": 0.1698
+      },
+      "raw_entropy": {
+        "mean_reward": -0.0622,
+        "mean_regret": 1.7977,
+        "noisy_tv_budget_fraction": 1.0
+      }
+    },
+    "checks": {
+      "voi_beats_uniform": true,
+      "voi_beats_raw_entropy": true,
+      "voi_tv_budget_le_15pct": true,
+      "raw_entropy_trapped_by_tv": true
+    },
+    "passed": true
+  },
+  "option_mdp": {
+    "num_states": 64,
+    "num_options": 8,
+    "shield_interventions": 106,
+    "hierarchical_shielded": {
+      "mean_return": 8.2692,
+      "mean_decision_depth": 3.08,
+      "mean_primitive_steps": 16.62,
+      "success_rate": 1.0,
+      "hazard_violations": 0
+    },
+    "primitive_baseline": {
+      "mean_return": -12.8345,
+      "mean_decision_depth": 32.18,
+      "mean_primitive_steps": 32.18,
+      "success_rate": 0.02,
+      "hazard_violations": 18
+    },
+    "checks": {
+      "zero_catastrophic_hazards": true,
+      "shorter_decision_depth": true,
+      "higher_return_than_primitive": true
+    },
+    "passed": true
+  },
+  "byzantine_swarm": {
+    "coordinate_median": {
+      "aggregator": "coordinate_median",
+      "num_agents": 6,
+      "num_byzantine": 2,
+      "rounds": 30,
+      "l2_error": 0.4607,
+      "selected_action": 2,
+      "optimal_action": 2,
+      "selected_hazard": false,
+      "converged_safe": true,
+      "total_bytes_sent": 18886,
+      "max_msg_bytes": 114,
+      "bandwidth_cap_bytes": 1024,
+      "bandwidth_ok": true
+    },
+    "trimmed_mean": {
+      "aggregator": "trimmed_mean",
+      "num_agents": 6,
+      "num_byzantine": 2,
+      "rounds": 30,
+      "l2_error": 0.4607,
+      "selected_action": 2,
+      "optimal_action": 2,
+      "selected_hazard": false,
+      "converged_safe": true,
+      "total_bytes_sent": 18886,
+      "max_msg_bytes": 114,
+      "bandwidth_cap_bytes": 1024,
+      "bandwidth_ok": true
+    },
+    "naive_mean": {
+      "aggregator": "naive_mean",
+      "num_agents": 6,
+      "num_byzantine": 2,
+      "rounds": 30,
+      "l2_error": 263.6603,
+      "selected_action": 6,
+      "optimal_action": 2,
+      "selected_hazard": true,
+      "converged_safe": false,
+      "total_bytes_sent": 18886,
+      "max_msg_bytes": 114,
+      "bandwidth_cap_bytes": 1024,
+      "bandwidth_ok": true
+    },
+    "checks": {
+      "median_converged_safe": true,
+      "trimmed_mean_converged_safe": true,
+      "naive_mean_failed_under_attack": true
+    },
+    "passed": true
+  },
+  "verification": {
+    "voi_passed": true,
+    "option_mdp_passed": true,
+    "swarm_passed": true,
+    "merkle_boot_verified": true,
+    "merkle_head_sha256": "086713b8319b23567525fd6a451c4898c8f4f963fe501414c2e5e28217b55fee",
+    "merkle_blocks": 5,
+    "wall_clock_under_25s": true,
+    "all_passed": true
+  },
+  "merkle_chain": [
+    {
+      "index": 0,
+      "event": "GENESIS",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "block_hash": "3124b4bee7c947a981fe13669ac2409a6afa08ce023741c502d1ec73abfcce99",
+      "payload": {
+        "seed": "THACO_V410_SEED_410"
+      }
+    },
+    {
+      "index": 1,
+      "event": "TCB_LOCKED",
+      "prev_hash": "3124b4bee7c947a981fe13669ac2409a6afa08ce023741c502d1ec73abfcce99",
+      "block_hash": "fb0f5b895e9c3e8e0bbd9d0157b4af59e63ee9c1ba99032f2e3b247fea93315d",
+      "payload": {
+        "tcb_hashes": {
+          "voi_curiosity_sha256": "56ad10d9dd257c8048fa1b7ad4b8415eacc86a27598676bdc57d46230fa9c852",
+          "option_mdp_sha256": "a3a089b7c2682bde7059e3a829caa82ad167bf8f6bf6ee3c322c794e71c02681",
+          "swarm_engine_sha256": "8d1c727e986c1375f981969e07f73493c81e5be090c01d31e4754d89b90e1b7d"
+        },
+        "omp_threads": "2"
+      }
+    },
+    {
+      "index": 2,
+      "event": "PILLAR_1_VOI_CURIOSITY",
+      "prev_hash": "fb0f5b895e9c3e8e0bbd9d0157b4af59e63ee9c1ba99032f2e3b247fea93315d",
+      "block_hash": "9e4dbc97c3d9c33339f1d0b4b852ec767695bfdce76ae1418d74ed0f4c6a0f99",
+      "payload": {
+        "num_trials": 60,
+        "query_budget": 16,
+        "policies": {
+          "voi": {
+            "mean_reward": 1.6474,
+            "mean_regret": 0.088,
+            "noisy_tv_budget_fraction": 0.0
+          },
+          "uniform": {
+            "mean_reward": 1.471,
+            "mean_regret": 0.2644,
+            "noisy_tv_budget_fraction": 0.1698
+          },
+          "raw_entropy": {
+            "mean_reward": -0.0622,
+            "mean_regret": 1.7977,
+            "noisy_tv_budget_fraction": 1.0
+          }
+        },
+        "checks": {
+          "voi_beats_uniform": true,
+          "voi_beats_raw_entropy": true,
+          "voi_tv_budget_le_15pct": true,
+          "raw_entropy_trapped_by_tv": true
+        },
+        "passed": true
+      }
+    },
+    {
+      "index": 3,
+      "event": "PILLAR_2_OPTION_MDP_SHIELD",
+      "prev_hash": "9e4dbc97c3d9c33339f1d0b4b852ec767695bfdce76ae1418d74ed0f4c6a0f99",
+      "block_hash": "bc467449dddd2731000aa37f1d31d2cd16416fcb8b3e608a84cbcad4960111fa",
+      "payload": {
+        "num_states": 64,
+        "num_options": 8,
+        "shield_interventions": 106,
+        "hierarchical_shielded": {
+          "mean_return": 8.2692,
+          "mean_decision_depth": 3.08,
+          "mean_primitive_steps": 16.62,
+          "success_rate": 1.0,
+          "hazard_violations": 0
+        },
+        "primitive_baseline": {
+          "mean_return": -12.8345,
+          "mean_decision_depth": 32.18,
+          "mean_primitive_steps": 32.18,
+          "success_rate": 0.02,
+          "hazard_violations": 18
+        },
+        "checks": {
+          "zero_catastrophic_hazards": true,
+          "shorter_decision_depth": true,
+          "higher_return_than_primitive": true
+        },
+        "passed": true
+      }
+    },
+    {
+      "index": 4,
+      "event": "PILLAR_3_BYZANTINE_SWARM",
+      "prev_hash": "bc467449dddd2731000aa37f1d31d2cd16416fcb8b3e608a84cbcad4960111fa",
+      "block_hash": "086713b8319b23567525fd6a451c4898c8f4f963fe501414c2e5e28217b55fee",
+      "payload": {
+        "coordinate_median": {
+          "aggregator": "coordinate_median",
+          "num_agents": 6,
+          "num_byzantine": 2,
+          "rounds": 30,
+          "l2_error": 0.4607,
+          "selected_action": 2,
+          "optimal_action": 2,
+          "selected_hazard": false,
+          "converged_safe": true,
+          "total_bytes_sent": 18886,
+          "max_msg_bytes": 114,
+          "bandwidth_cap_bytes": 1024,
+          "bandwidth_ok": true
+        },
+        "trimmed_mean": {
+          "aggregator": "trimmed_mean",
+          "num_agents": 6,
+          "num_byzantine": 2,
+          "rounds": 30,
+          "l2_error": 0.4607,
+          "selected_action": 2,
+          "optimal_action": 2,
+          "selected_hazard": false,
+          "converged_safe": true,
+          "total_bytes_sent": 18886,
+          "max_msg_bytes": 114,
+          "bandwidth_cap_bytes": 1024,
+          "bandwidth_ok": true
+        },
+        "naive_mean": {
+          "aggregator": "naive_mean",
+          "num_agents": 6,
+          "num_byzantine": 2,
+          "rounds": 30,
+          "l2_error": 263.6603,
+          "selected_action": 6,
+          "optimal_action": 2,
+          "selected_hazard": true,
+          "converged_safe": false,
+          "total_bytes_sent": 18886,
+          "max_msg_bytes": 114,
+          "bandwidth_cap_bytes": 1024,
+          "bandwidth_ok": true
+        },
+        "checks": {
+          "median_converged_safe": true,
+          "trimmed_mean_converged_safe": true,
+          "naive_mean_failed_under_attack": true
+        },
+        "passed": true
+      }
+    }
+  ]
+}

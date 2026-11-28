@@ -122,7 +122,7 @@ def main():
                 ex = [(np.array(p['input'], dtype=int), np.array(p['output'], dtype=int)) for p in task['train']]
                 for sname, sfn in V36_SKILLS.items():
                     try:
-                        if all(sfn(a).shape == b.shape and np.array_equal(sfn(a), b) for a, b in ex):
+                        if all((pred := sfn(a)).shape == b.shape and np.array_equal(pred, b) for a, b in ex):
                             if all(sfn(np.array(p['input'], dtype=int)).tolist() == p['output'] for p in task['test']):
                                 v36_solved[tid] = sname
                             break

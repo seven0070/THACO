@@ -63,7 +63,7 @@ def main():
             matched_name, matched_fn = None, None
             for sname, sfn in V36_SKILLS.items():
                 try:
-                    if all(sfn(a).shape == b.shape and np.array_equal(sfn(a), b) for a, b in ex):
+                    if all((pred := sfn(a)).shape == b.shape and np.array_equal(pred, b) for a, b in ex):
                         matched_name, matched_fn = sname, sfn
                         break
                 except Exception:

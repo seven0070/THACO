@@ -1,0 +1,101 @@
+{
+  "compressed_tokens": 197,
+  "corpus_compression_ratio": 1.1523,
+  "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+  "library_def_tokens": 16,
+  "library_sha256": "fede381cce6e21c4eaba4cc3718147f5ff96e1a1efdb18bda35701728d24b48b",
+  "macros": [
+    {
+      "body": [
+        "invert_binary",
+        "flip_h"
+      ],
+      "domain": "GRID",
+      "mdl_bit_gain": -5.3016,
+      "mdl_token_gain": 2,
+      "name": "macro_0",
+      "occurrences": 4
+    },
+    {
+      "body": [
+        "recolor_shift",
+        "gravity_down"
+      ],
+      "domain": "GRID",
+      "mdl_bit_gain": -7.2947,
+      "mdl_token_gain": 1,
+      "name": "macro_1",
+      "occurrences": 3
+    },
+    {
+      "body": [
+        "crop_nonbg",
+        "gravity_down"
+      ],
+      "domain": "GRID",
+      "mdl_bit_gain": -5.9005,
+      "mdl_token_gain": 1,
+      "name": "macro_2",
+      "occurrences": 3
+    },
+    {
+      "body": [
+        "rot270",
+        "gravity_down"
+      ],
+      "domain": "GRID",
+      "mdl_bit_gain": -4.6671,
+      "mdl_token_gain": 1,
+      "name": "macro_3",
+      "occurrences": 3
+    },
+    {
+      "body": [
+        "scale2",
+        "add1"
+      ],
+      "domain": "SEQ",
+      "mdl_bit_gain": -6.5218,
+      "mdl_token_gain": 4,
+      "name": "macro_4",
+      "occurrences": 6
+    },
+    {
+      "body": [
+        "reverse",
+        "shift_right"
+      ],
+      "domain": "SEQ",
+      "mdl_bit_gain": -9.2806,
+      "mdl_token_gain": 2,
+      "name": "macro_5",
+      "occurrences": 4
+    },
+    {
+      "body": [
+        "cumsum",
+        "mod5"
+      ],
+      "domain": "SEQ",
+      "mdl_bit_gain": -6.6001,
+      "mdl_token_gain": 2,
+      "name": "macro_6",
+      "occurrences": 4
+    },
+    {
+      "body": [
+        "diff",
+        "shift_right"
+      ],
+      "domain": "SEQ",
+      "mdl_bit_gain": -7.9237,
+      "mdl_token_gain": 1,
+      "name": "macro_7",
+      "occurrences": 3
+    }
+  ],
+  "num_macros": 8,
+  "raw_tokens": 227,
+  "total_mdl_compression_ratio": 1.0657,
+  "version": 1
+}

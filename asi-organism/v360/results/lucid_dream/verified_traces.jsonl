@@ -1,0 +1,16 @@
+{"provenance": "DREAM_SYNTH", "skill_id": "fill_obj_bboxes", "source": "lucid_dream", "tasks": ["dream_crop_nonbg_03", "dream_fill_bboxes_08", "dream_outline_13"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "flip_h", "source": "lucid_dream", "tasks": ["dream_flip_h_01"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "flip_h__remap", "source": "lucid_dream", "tasks": ["dream_comp_flip_h_remap_16"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "flip_v", "source": "lucid_dream", "tasks": ["dream_flip_v_02"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "gravity_down", "source": "lucid_dream", "tasks": ["dream_gravity_down_06"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "gravity_right", "source": "lucid_dream", "tasks": ["dream_gravity_right_07"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "invert_fg_bg", "source": "lucid_dream", "tasks": ["dream_invert_14"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "keep_largest_obj", "source": "lucid_dream", "tasks": ["dream_largest_obj_09"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "macro_gravity_down_then_mirror_complete_h", "source": "lucid_dream", "tasks": ["dream_comp_grav_mirror_h_17"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "mirror_complete_h", "source": "lucid_dream", "tasks": ["dream_mirror_h_04"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "mirror_complete_v", "source": "lucid_dream", "tasks": ["dream_mirror_v_05"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "recolor_singletons_to_dominant", "source": "lucid_dream", "tasks": ["dream_recolor_sing_10"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "rot90", "source": "lucid_dream", "tasks": ["dream_rot90_00"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "rot90__crop_nonbg", "source": "lucid_dream", "tasks": ["dream_comp_rot90_crop_15"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "scale_2x", "source": "lucid_dream", "tasks": ["dream_scale_2x_12"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}
+{"provenance": "DREAM_SYNTH", "skill_id": "tile_2x2", "source": "lucid_dream", "tasks": ["dream_tile_2x2_11"], "tcb_sha256": "f4ca02637e1156b4d4bada3a5b0d049aa04becf7392a57299686bb64d7121820"}

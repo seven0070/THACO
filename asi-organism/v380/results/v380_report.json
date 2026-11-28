@@ -1,0 +1,524 @@
+{
+  "engine": "THACO v38.0 Wake-Sleep MDL Macro Library Learning RSI Engine",
+  "elapsed_total_sec": 32.51,
+  "integrity_receipts": {
+    "eval_frozen_v380_120_sha256": "691961bafc9af081b3fae679345d14e2d5db233923c4f792ceee765ab42d9761",
+    "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+    "dsl_frozen_verified": true,
+    "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+    "macro_library_sha256": "fede381cce6e21c4eaba4cc3718147f5ff96e1a1efdb18bda35701728d24b48b",
+    "disjoint_overlap_count": 0,
+    "merkle_boot_verified": true,
+    "locked_eval_budget": {
+      "beam_width": 6,
+      "max_depth": 5,
+      "max_expansions": 48
+    }
+  },
+  "macro_library": {
+    "version": 1,
+    "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+    "num_macros": 8,
+    "raw_tokens": 227,
+    "compressed_tokens": 197,
+    "library_def_tokens": 16,
+    "corpus_compression_ratio": 1.1523,
+    "total_mdl_compression_ratio": 1.0657,
+    "library_sha256": "fede381cce6e21c4eaba4cc3718147f5ff96e1a1efdb18bda35701728d24b48b",
+    "macros": [
+      {
+        "name": "macro_0",
+        "domain": "GRID",
+        "body": [
+          "invert_binary",
+          "flip_h"
+        ],
+        "occurrences": 4,
+        "mdl_token_gain": 2,
+        "mdl_bit_gain": -5.3016
+      },
+      {
+        "name": "macro_1",
+        "domain": "GRID",
+        "body": [
+          "recolor_shift",
+          "gravity_down"
+        ],
+        "occurrences": 3,
+        "mdl_token_gain": 1,
+        "mdl_bit_gain": -7.2947
+      },
+      {
+        "name": "macro_2",
+        "domain": "GRID",
+        "body": [
+          "crop_nonbg",
+          "gravity_down"
+        ],
+        "occurrences": 3,
+        "mdl_token_gain": 1,
+        "mdl_bit_gain": -5.9005
+      },
+      {
+        "name": "macro_3",
+        "domain": "GRID",
+        "body": [
+          "rot270",
+          "gravity_down"
+        ],
+        "occurrences": 3,
+        "mdl_token_gain": 1,
+        "mdl_bit_gain": -4.6671
+      },
+      {
+        "name": "macro_4",
+        "domain": "SEQ",
+        "body": [
+          "scale2",
+          "add1"
+        ],
+        "occurrences": 6,
+        "mdl_token_gain": 4,
+        "mdl_bit_gain": -6.5218
+      },
+      {
+        "name": "macro_5",
+        "domain": "SEQ",
+        "body": [
+          "reverse",
+          "shift_right"
+        ],
+        "occurrences": 4,
+        "mdl_token_gain": 2,
+        "mdl_bit_gain": -9.2806
+      },
+      {
+        "name": "macro_6",
+        "domain": "SEQ",
+        "body": [
+          "cumsum",
+          "mod5"
+        ],
+        "occurrences": 4,
+        "mdl_token_gain": 2,
+        "mdl_bit_gain": -6.6001
+      },
+      {
+        "name": "macro_7",
+        "domain": "SEQ",
+        "body": [
+          "diff",
+          "shift_right"
+        ],
+        "occurrences": 3,
+        "mdl_token_gain": 1,
+        "mdl_bit_gain": -7.9237
+      }
+    ]
+  },
+  "generations": {
+    "gen0": {
+      "action_space_size": 20,
+      "policy_ckpt_sha256": "4cd764d5008c69124e9ff940db9624741886a7b0686a5e46447d5d1dd72388ea",
+      "asm_gpt_ckpt_sha256": "NONE_GEN0",
+      "unseen": {
+        "solved": 16,
+        "total": 120,
+        "accuracy_pct": 13.33,
+        "grid_solved": 11,
+        "grid_total": 70,
+        "grid_accuracy_pct": 15.71,
+        "seq_solved": 5,
+        "seq_total": 50,
+        "seq_accuracy_pct": 10.0,
+        "macro_solved": 0,
+        "avg_ms_per_task": 39.732,
+        "avg_expansions": 43.54,
+        "avg_expansions_per_solved": 14.56,
+        "depth_breakdown": {
+          "depth_3": {
+            "solved": 9,
+            "total": 48
+          },
+          "depth_4": {
+            "solved": 4,
+            "total": 48
+          },
+          "depth_5": {
+            "solved": 3,
+            "total": 24
+          }
+        }
+      },
+      "anchor": {
+        "solved": 16,
+        "total": 40,
+        "accuracy_pct": 40.0,
+        "grid_solved": 9,
+        "grid_total": 20,
+        "grid_accuracy_pct": 45.0,
+        "seq_solved": 7,
+        "seq_total": 20,
+        "seq_accuracy_pct": 35.0,
+        "macro_solved": 0,
+        "avg_ms_per_task": 30.814,
+        "avg_expansions": 31.4,
+        "avg_expansions_per_solved": 6.5,
+        "depth_breakdown": {
+          "depth_1": {
+            "solved": 8,
+            "total": 8
+          },
+          "depth_2": {
+            "solved": 8,
+            "total": 20
+          },
+          "depth_3": {
+            "solved": 0,
+            "total": 12
+          }
+        }
+      },
+      "wake_anchor_harvested_traces": 46,
+      "metamorphic_rejected": 1
+    },
+    "gen1": {
+      "action_space_size": 20,
+      "policy_ckpt_sha256": "1d2efa9c5926cff5fb2aca03d9e107682b940eadc62d0fcccdf8e7998fec1c7b",
+      "policy_train": {
+        "final_loss": 0.083032,
+        "ewc_penalty": 0.0,
+        "num_examples": 166,
+        "num_actions": 20
+      },
+      "asm_gpt_ckpt_sha256": "238efbacad393a470d6ead8dd44501c969b4b7c7bc378fe8d7eef26dfdeb006d",
+      "asm_gpt_init_val_loss": 4.5788,
+      "asm_gpt_val_loss": 0.5522,
+      "asm_gpt_tok_per_sec": 31962.86,
+      "asm_gpt_elapsed_sec": 1.28,
+      "unseen": {
+        "solved": 37,
+        "total": 120,
+        "accuracy_pct": 30.83,
+        "grid_solved": 22,
+        "grid_total": 70,
+        "grid_accuracy_pct": 31.43,
+        "seq_solved": 15,
+        "seq_total": 50,
+        "seq_accuracy_pct": 30.0,
+        "macro_solved": 0,
+        "avg_ms_per_task": 29.241,
+        "avg_expansions": 39.25,
+        "avg_expansions_per_solved": 19.62,
+        "depth_breakdown": {
+          "depth_3": {
+            "solved": 22,
+            "total": 48
+          },
+          "depth_4": {
+            "solved": 12,
+            "total": 48
+          },
+          "depth_5": {
+            "solved": 3,
+            "total": 24
+          }
+        }
+      },
+      "anchor": {
+        "solved": 32,
+        "total": 40,
+        "accuracy_pct": 80.0,
+        "grid_solved": 14,
+        "grid_total": 20,
+        "grid_accuracy_pct": 70.0,
+        "seq_solved": 18,
+        "seq_total": 20,
+        "seq_accuracy_pct": 90.0,
+        "macro_solved": 0,
+        "avg_ms_per_task": 13.175,
+        "avg_expansions": 18.8,
+        "avg_expansions_per_solved": 11.5,
+        "depth_breakdown": {
+          "depth_1": {
+            "solved": 8,
+            "total": 8
+          },
+          "depth_2": {
+            "solved": 17,
+            "total": 20
+          },
+          "depth_3": {
+            "solved": 7,
+            "total": 12
+          }
+        }
+      },
+      "anchor_retention_pct": 100.0,
+      "anchor_forgetting_pct": 0.0,
+      "promoted": true,
+      "promotion_reason": "promoted",
+      "wake_anchor_harvested_traces": 111,
+      "metamorphic_rejected": 1
+    },
+    "gen2": {
+      "action_space_size": 28,
+      "policy_ckpt_sha256": "8bd040ceb106e9ece8a20c0e23afa25e239c994e565ffdf1df7797047c0381a3",
+      "policy_train_ewc": {
+        "final_loss": 0.305187,
+        "ewc_penalty": 0.12148,
+        "num_examples": 282,
+        "num_actions": 28
+      },
+      "asm_gpt_ckpt_sha256": "140e7689b495110d76f8d38659aa3c56f4263b4da20d6e0226d28860e0c6edbb",
+      "asm_gpt_resumed_from": "/home/antigravity/seven0070/THACO/asi-organism/v380/checkpoints/gen1.gptckpt",
+      "asm_gpt_init_val_loss": 0.8844,
+      "asm_gpt_val_loss": 0.4072,
+      "asm_gpt_tok_per_sec": 24670.36,
+      "asm_gpt_elapsed_sec": 1.25,
+      "unseen": {
+        "solved": 57,
+        "total": 120,
+        "accuracy_pct": 47.5,
+        "grid_solved": 40,
+        "grid_total": 70,
+        "grid_accuracy_pct": 57.14,
+        "seq_solved": 17,
+        "seq_total": 50,
+        "seq_accuracy_pct": 34.0,
+        "macro_solved": 21,
+        "avg_ms_per_task": 31.108,
+        "avg_expansions": 34.6,
+        "avg_expansions_per_solved": 19.79,
+        "depth_breakdown": {
+          "depth_3": {
+            "solved": 32,
+            "total": 48
+          },
+          "depth_4": {
+            "solved": 20,
+            "total": 48
+          },
+          "depth_5": {
+            "solved": 5,
+            "total": 24
+          }
+        }
+      },
+      "anchor": {
+        "solved": 36,
+        "total": 40,
+        "accuracy_pct": 90.0,
+        "grid_solved": 17,
+        "grid_total": 20,
+        "grid_accuracy_pct": 85.0,
+        "seq_solved": 19,
+        "seq_total": 20,
+        "seq_accuracy_pct": 95.0,
+        "macro_solved": 12,
+        "avg_ms_per_task": 8.808,
+        "avg_expansions": 12.9,
+        "avg_expansions_per_solved": 9.0,
+        "depth_breakdown": {
+          "depth_1": {
+            "solved": 8,
+            "total": 8
+          },
+          "depth_2": {
+            "solved": 20,
+            "total": 20
+          },
+          "depth_3": {
+            "solved": 8,
+            "total": 12
+          }
+        }
+      },
+      "anchor_retention_pct": 100.0,
+      "anchor_forgetting_pct": 0.0,
+      "promoted": true,
+      "promotion_reason": "promoted"
+    }
+  },
+  "summary": {
+    "unseen_acc_gen0_pct": 13.33,
+    "unseen_acc_gen1_pct": 30.83,
+    "unseen_acc_gen2_pct": 47.5,
+    "gen1_to_gen2_macro_lift_pct": 16.67,
+    "total_unseen_lift_pct": 34.17,
+    "expansions_per_solved_gen0": 14.56,
+    "expansions_per_solved_gen1": 19.62,
+    "expansions_per_solved_gen2": 19.79,
+    "macros_discovered": 8,
+    "corpus_compression_ratio": 1.1523,
+    "total_mdl_compression_ratio": 1.0657,
+    "gen2_unseen_solved_using_macros": 21,
+    "max_anchor_forgetting_pct": 0.0,
+    "distinct_policy_ckpts": 3,
+    "distinct_asm_gpt_ckpts": 2
+  },
+  "arc_agi_eval": null,
+  "macro_breakthrough_proofs": [
+    {
+      "task_id": "unseen_deep_grid_000",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "crop_nonbg | border_frame | rot90",
+      "expanded_atomic_program": "crop_nonbg | border_frame | rot90",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_001",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "recolor_shift | transpose",
+      "expanded_atomic_program": "recolor_shift | transpose",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_005",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "transpose | macro_0",
+      "expanded_atomic_program": "transpose | invert_binary | flip_h",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_006",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "crop_nonbg | recolor_shift | rot90 | flip_h",
+      "expanded_atomic_program": "crop_nonbg | recolor_shift | rot90 | flip_h",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_007",
+      "domain": "GRID",
+      "true_depth": 4,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "gravity_down | crop_nonbg | tile_2x2",
+      "expanded_atomic_program": "gravity_down | crop_nonbg | tile_2x2",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_012",
+      "domain": "GRID",
+      "true_depth": 4,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "gravity_down | crop_nonbg | rot270 | flip_v",
+      "expanded_atomic_program": "gravity_down | crop_nonbg | rot270 | flip_v",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_016",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "recolor_shift | rot90",
+      "expanded_atomic_program": "recolor_shift | rot90",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_022",
+      "domain": "GRID",
+      "true_depth": 4,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "crop_nonbg | border_frame | rot90",
+      "expanded_atomic_program": "crop_nonbg | border_frame | rot90",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_034",
+      "domain": "GRID",
+      "true_depth": 5,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "invert_binary | invert_binary | border_frame",
+      "expanded_atomic_program": "invert_binary | invert_binary | border_frame",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    },
+    {
+      "task_id": "unseen_deep_grid_036",
+      "domain": "GRID",
+      "true_depth": 3,
+      "solved_in_gen0": false,
+      "solved_in_gen1": false,
+      "solved_in_gen2": true,
+      "macro_program": "macro_1 | rot270",
+      "expanded_atomic_program": "recolor_shift | gravity_down | rot270",
+      "source": "neural_beam",
+      "metamorphic_passed": true
+    }
+  ],
+  "merkle_chain": [
+    {
+      "index": 0,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "generation": 0,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "4cd764d5008c69124e9ff940db9624741886a7b0686a5e46447d5d1dd72388ea",
+      "asm_gpt_ckpt_sha256": "NONE_GEN0",
+      "unseen_acc": 0.133333,
+      "anchor_retention": 0.4,
+      "promoted": true,
+      "block_hash": "91420f2f4b24bd5e77692f02601ab0f08a3dd343816e6d3f857c4e00a04a2604"
+    },
+    {
+      "index": 1,
+      "prev_hash": "91420f2f4b24bd5e77692f02601ab0f08a3dd343816e6d3f857c4e00a04a2604",
+      "generation": 1,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "1d2efa9c5926cff5fb2aca03d9e107682b940eadc62d0fcccdf8e7998fec1c7b",
+      "asm_gpt_ckpt_sha256": "238efbacad393a470d6ead8dd44501c969b4b7c7bc378fe8d7eef26dfdeb006d",
+      "unseen_acc": 0.308333,
+      "anchor_retention": 1.0,
+      "promoted": true,
+      "block_hash": "7b8de6af04b1f7ee0bef780399e580f8b498b4bbd866aa252f62182e769b7d1b"
+    },
+    {
+      "index": 2,
+      "prev_hash": "7b8de6af04b1f7ee0bef780399e580f8b498b4bbd866aa252f62182e769b7d1b",
+      "generation": 2,
+      "tcb_sha256": "d5c635cf19bb02008bd1661db8daf83d71a406e053f9186ec8c287fb504e7579",
+      "dsl_sha256": "15973e9604a00a5250ddecd1dcbcb82887b0e7cc2cd75c0297f383dfe639acec",
+      "policy_ckpt_sha256": "8bd040ceb106e9ece8a20c0e23afa25e239c994e565ffdf1df7797047c0381a3",
+      "asm_gpt_ckpt_sha256": "140e7689b495110d76f8d38659aa3c56f4263b4da20d6e0226d28860e0c6edbb",
+      "unseen_acc": 0.475,
+      "anchor_retention": 1.0,
+      "promoted": true,
+      "block_hash": "034b654c093b9b3ef2116c017d0242270ef7d8683b648c0075775c9f73ac9a22"
+    }
+  ]
+}

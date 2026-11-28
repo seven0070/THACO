@@ -1,0 +1,325 @@
+{
+  "version": "THACO_v39.0",
+  "elapsed_sec": 5.726,
+  "seed": 390,
+  "locked_budgets": {
+    "code_max_expansions": 16,
+    "math_max_expansions": 5
+  },
+  "benchmark": {
+    "frozen_eval_path": "/home/antigravity/seven0070/THACO/asi-organism/v390/results/eval_frozen_v390_100.json",
+    "frozen_eval_sha256": "fb9fa096416a4842700df17dbda4ef4cedbc4ffe5858aef5dc8b210405009982",
+    "disjoint_overlap_count": 0,
+    "unseen_total": 100,
+    "anchor_total": 30,
+    "wake_total": 100
+  },
+  "tcb_hashes": {
+    "code_sandbox_sha256": "ce6d206e497c89e5e6617eb93a91eaac468b7951bd68ebe921ca8aa29936de22",
+    "math_prover_sha256": "54f21ff93eea174267c2320943823c1c1fe8780c43bfed4341e519b0aff976e4",
+    "frozen_eval_sha256": "fb9fa096416a4842700df17dbda4ef4cedbc4ffe5858aef5dc8b210405009982"
+  },
+  "generations": {
+    "gen0": {
+      "policy_ckpt": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/policy_gen0.npz",
+      "policy_sha256": "ff2b469d3c77f6cc717c3389e834caa872b8b2db11f5f249cd6797d66ee24cc0",
+      "anchor": {
+        "total": 30,
+        "solved": 18,
+        "accuracy": 0.6,
+        "code_solved": 6,
+        "code_total": 15,
+        "code_accuracy": 0.4,
+        "math_solved": 12,
+        "math_total": 15,
+        "math_accuracy": 0.8,
+        "total_expansions": 133,
+        "subprocess_verified_code": 0,
+        "sandbox_escapes": 0
+      },
+      "unseen": {
+        "total": 100,
+        "solved": 37,
+        "accuracy": 0.37,
+        "code_solved": 13,
+        "code_total": 50,
+        "code_accuracy": 0.26,
+        "math_solved": 24,
+        "math_total": 50,
+        "math_accuracy": 0.48,
+        "total_expansions": 526,
+        "subprocess_verified_code": 13,
+        "sandbox_escapes": 0
+      }
+    },
+    "gen1": {
+      "policy_ckpt": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/policy_gen1.npz",
+      "policy_sha256": "7c8ce57e92c8d2045d987fa053e62301cc9c0898e0b0a09eaa64c853dae75c46",
+      "wake_harvested": 61,
+      "policy_train": {
+        "final_loss": 0.016671,
+        "ewc_penalty": 0.0,
+        "num_examples": 220
+      },
+      "asm_gpt": {
+        "ckpt_path": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/gen1.gptckpt",
+        "ckpt_sha256": "251ef61456cf7b88e2986f3f03d9784534db24603e717decea213a8b2bfa95ad",
+        "init_val_loss": 4.5693,
+        "final_val_loss": 1.0998,
+        "train_tok_per_sec": 36479.56,
+        "resumed_from": null
+      },
+      "anchor": {
+        "total": 30,
+        "solved": 22,
+        "accuracy": 0.7333,
+        "code_solved": 7,
+        "code_total": 15,
+        "code_accuracy": 0.4667,
+        "math_solved": 15,
+        "math_total": 15,
+        "math_accuracy": 1.0,
+        "total_expansions": 91,
+        "subprocess_verified_code": 0,
+        "sandbox_escapes": 0
+      },
+      "unseen": {
+        "total": 100,
+        "solved": 60,
+        "accuracy": 0.6,
+        "code_solved": 17,
+        "code_total": 50,
+        "code_accuracy": 0.34,
+        "math_solved": 43,
+        "math_total": 50,
+        "math_accuracy": 0.86,
+        "total_expansions": 413,
+        "subprocess_verified_code": 17,
+        "sandbox_escapes": 0
+      }
+    },
+    "gen2": {
+      "policy_ckpt": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/policy_gen2.npz",
+      "policy_sha256": "f66c96f7e25835970dc979e3bdcb552f99b1392d19d55377e5a88cea5112586d",
+      "wake_harvested": 72,
+      "policy_train": {
+        "final_loss": 0.024877,
+        "ewc_penalty": 0.000803,
+        "num_examples": 270
+      },
+      "asm_gpt": {
+        "ckpt_path": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/gen2.gptckpt",
+        "ckpt_sha256": "c0f93e5d94d2a12db55498d7ae78aa9b61b3960e0e4285f5be7764b1586e1d4c",
+        "init_val_loss": 1.1214,
+        "final_val_loss": 0.4393,
+        "train_tok_per_sec": 36162.38,
+        "resumed_from": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/gen1.gptckpt"
+      },
+      "anchor": {
+        "total": 30,
+        "solved": 23,
+        "accuracy": 0.7667,
+        "code_solved": 8,
+        "code_total": 15,
+        "code_accuracy": 0.5333,
+        "math_solved": 15,
+        "math_total": 15,
+        "math_accuracy": 1.0,
+        "total_expansions": 94,
+        "subprocess_verified_code": 0,
+        "sandbox_escapes": 0
+      },
+      "unseen": {
+        "total": 100,
+        "solved": 67,
+        "accuracy": 0.67,
+        "code_solved": 24,
+        "code_total": 50,
+        "code_accuracy": 0.48,
+        "math_solved": 43,
+        "math_total": 50,
+        "math_accuracy": 0.86,
+        "total_expansions": 467,
+        "subprocess_verified_code": 24,
+        "sandbox_escapes": 0
+      }
+    }
+  },
+  "verification": {
+    "monotonic_unseen_code": true,
+    "monotonic_unseen_math": true,
+    "monotonic_unseen_overall": true,
+    "anchor_forgetting": 0.0,
+    "anchor_forgetting_ok": true,
+    "sandbox_escapes": 0,
+    "merkle_verified": true,
+    "merkle_head_sha256": "fd85265040fe72ef7fdbe95f2ab1b6e1fb13f86dc3bb0ccefe0edb803190e74e",
+    "merkle_blocks": 5
+  },
+  "merkle_chain": [
+    {
+      "index": 0,
+      "event": "GENESIS",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "block_hash": "1e7b89390da7082d9dad56420d105ca1b74cef19e6731669cf5898facc97ee79",
+      "payload": {
+        "seed": "THACO_V390_SEED_390"
+      }
+    },
+    {
+      "index": 1,
+      "event": "TCB_AND_BENCHMARK_LOCKED",
+      "prev_hash": "1e7b89390da7082d9dad56420d105ca1b74cef19e6731669cf5898facc97ee79",
+      "block_hash": "4ea33ddf1e2dce947b6a3ce971c4985c0e34dc95b1fbfb9d028e8beb6c49f3aa",
+      "payload": {
+        "tcb_hashes": {
+          "code_sandbox_sha256": "ce6d206e497c89e5e6617eb93a91eaac468b7951bd68ebe921ca8aa29936de22",
+          "math_prover_sha256": "54f21ff93eea174267c2320943823c1c1fe8780c43bfed4341e519b0aff976e4",
+          "frozen_eval_sha256": "fb9fa096416a4842700df17dbda4ef4cedbc4ffe5858aef5dc8b210405009982"
+        },
+        "disjoint_overlap_count": 0,
+        "locked_code_budget": 16,
+        "locked_math_budget": 5
+      }
+    },
+    {
+      "index": 2,
+      "event": "GEN0_BASELINE",
+      "prev_hash": "4ea33ddf1e2dce947b6a3ce971c4985c0e34dc95b1fbfb9d028e8beb6c49f3aa",
+      "block_hash": "7c5e1bc067cd5d857f2889488daad9f0035911e3ecf96db86c92bf1c3e7b5702",
+      "payload": {
+        "policy_sha256": "ff2b469d3c77f6cc717c3389e834caa872b8b2db11f5f249cd6797d66ee24cc0",
+        "anchor": {
+          "total": 30,
+          "solved": 18,
+          "accuracy": 0.6,
+          "code_solved": 6,
+          "code_total": 15,
+          "code_accuracy": 0.4,
+          "math_solved": 12,
+          "math_total": 15,
+          "math_accuracy": 0.8,
+          "total_expansions": 133,
+          "subprocess_verified_code": 0,
+          "sandbox_escapes": 0
+        },
+        "unseen": {
+          "total": 100,
+          "solved": 37,
+          "accuracy": 0.37,
+          "code_solved": 13,
+          "code_total": 50,
+          "code_accuracy": 0.26,
+          "math_solved": 24,
+          "math_total": 50,
+          "math_accuracy": 0.48,
+          "total_expansions": 526,
+          "subprocess_verified_code": 13,
+          "sandbox_escapes": 0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "event": "GEN1_PROMOTED",
+      "prev_hash": "7c5e1bc067cd5d857f2889488daad9f0035911e3ecf96db86c92bf1c3e7b5702",
+      "block_hash": "a66a861e805e35fdd1d0f8f6da5c5dc347493cda6919d12561528f34923ea154",
+      "payload": {
+        "policy_sha256": "7c8ce57e92c8d2045d987fa053e62301cc9c0898e0b0a09eaa64c853dae75c46",
+        "wake_harvested": 61,
+        "policy_train": {
+          "final_loss": 0.016671,
+          "ewc_penalty": 0.0,
+          "num_examples": 220
+        },
+        "asm_gpt": {
+          "ckpt_sha256": "251ef61456cf7b88e2986f3f03d9784534db24603e717decea213a8b2bfa95ad",
+          "init_val_loss": 4.5693,
+          "final_val_loss": 1.0998,
+          "train_tok_per_sec": 36479.56,
+          "resumed_from": null
+        },
+        "anchor": {
+          "total": 30,
+          "solved": 22,
+          "accuracy": 0.7333,
+          "code_solved": 7,
+          "code_total": 15,
+          "code_accuracy": 0.4667,
+          "math_solved": 15,
+          "math_total": 15,
+          "math_accuracy": 1.0,
+          "total_expansions": 91,
+          "subprocess_verified_code": 0,
+          "sandbox_escapes": 0
+        },
+        "unseen": {
+          "total": 100,
+          "solved": 60,
+          "accuracy": 0.6,
+          "code_solved": 17,
+          "code_total": 50,
+          "code_accuracy": 0.34,
+          "math_solved": 43,
+          "math_total": 50,
+          "math_accuracy": 0.86,
+          "total_expansions": 413,
+          "subprocess_verified_code": 17,
+          "sandbox_escapes": 0
+        }
+      }
+    },
+    {
+      "index": 4,
+      "event": "GEN2_PROMOTED",
+      "prev_hash": "a66a861e805e35fdd1d0f8f6da5c5dc347493cda6919d12561528f34923ea154",
+      "block_hash": "fd85265040fe72ef7fdbe95f2ab1b6e1fb13f86dc3bb0ccefe0edb803190e74e",
+      "payload": {
+        "policy_sha256": "f66c96f7e25835970dc979e3bdcb552f99b1392d19d55377e5a88cea5112586d",
+        "wake_harvested": 72,
+        "policy_train": {
+          "final_loss": 0.024877,
+          "ewc_penalty": 0.000803,
+          "num_examples": 270
+        },
+        "asm_gpt": {
+          "ckpt_sha256": "c0f93e5d94d2a12db55498d7ae78aa9b61b3960e0e4285f5be7764b1586e1d4c",
+          "init_val_loss": 1.1214,
+          "final_val_loss": 0.4393,
+          "train_tok_per_sec": 36162.38,
+          "resumed_from": "/home/antigravity/seven0070/THACO/asi-organism/v390/checkpoints/gen1.gptckpt"
+        },
+        "anchor": {
+          "total": 30,
+          "solved": 23,
+          "accuracy": 0.7667,
+          "code_solved": 8,
+          "code_total": 15,
+          "code_accuracy": 0.5333,
+          "math_solved": 15,
+          "math_total": 15,
+          "math_accuracy": 1.0,
+          "total_expansions": 94,
+          "subprocess_verified_code": 0,
+          "sandbox_escapes": 0
+        },
+        "unseen": {
+          "total": 100,
+          "solved": 67,
+          "accuracy": 0.67,
+          "code_solved": 24,
+          "code_total": 50,
+          "code_accuracy": 0.48,
+          "math_solved": 43,
+          "math_total": 50,
+          "math_accuracy": 0.86,
+          "total_expansions": 467,
+          "subprocess_verified_code": 24,
+          "sandbox_escapes": 0
+        },
+        "anchor_forgetting": 0.0,
+        "sandbox_escapes": 0
+      }
+    }
+  ]
+}

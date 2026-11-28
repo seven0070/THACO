@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.gptckpt
+*.npz
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+**/checkpoints/
