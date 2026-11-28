@@ -242,7 +242,7 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         if len(pts) < area:
             protected.update(pts)
 
-    boxes.sort(key=lambda b: (b[6] == bg, -b[0]))
+    boxes.sort(key=lambda b: -b[0])
     for area, r0, r1, c0, c1, k_col, f_col in boxes:
         for r in range(r0, r1 + 1):
             for c in range(c0, c1 + 1):
@@ -1705,6 +1705,309 @@ def anchor_periodic_wave(g: np.ndarray) -> np.ndarray:
     return np.rot90(out, -rot)
 
 
+def connector_graph_assembly(g: np.ndarray) -> np.ndarray:
+    """Rigidly translate components to pair all shared connector pixels 1-to-1 onto solid-rect anchor."""
+    H, W = g.shape
+    bg = int(np.bincount(g.ravel()).argmax())
+    vis = np.zeros((H, W), dtype=bool)
+    comps = []
+    for r in range(H):
+        for c in range(W):
+            if g[r, c] != bg and not vis[r, c]:
+                q = deque([(r, c)])
+                vis[r, c] = True
+                cells = []
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc, int(g[cr, cc])))
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < H and 0 <= nc < W and not vis[nr, nc] and g[nr, nc] != bg:
+                            vis[nr, nc] = True
+                            q.append((nr, nc))
+                comps.append(cells)
+    if len(comps) < 2:
+        return g
+    common = set.intersection(*[set(v for _, _, v in c) for c in comps])
+    if len(common) != 1:
+        return g
+    conn_col = next(iter(common))
+    parsed = []
+    anchor_idx = None
+    for idx, cells in enumerate(comps):
+        body = [(r, c, v) for r, c, v in cells if v != conn_col]
+        conns = [(r, c) for r, c, v in cells if v == conn_col]
+        if not body or not conns:
+            return g
+        rs = [r for r, _, _ in body]
+        cs = [c for _, c, _ in body]
+        is_solid_rect = (len(body) == (max(rs) - min(rs) + 1) * (max(cs) - min(cs) + 1))
+        if is_solid_rect and len(set(v for _, _, v in body)) == 1:
+            if anchor_idx is None or len(body) > len(parsed[anchor_idx][0]):
+                anchor_idx = idx
+        parsed.append((body, conns))
+    if anchor_idx is None:
+        return g
+
+    occ = {(r, c): v for r, c, v in parsed[anchor_idx][0]}
+    open_c = set(parsed[anchor_idx][1])
+    paired_c = set()
+    remaining = set(range(len(parsed))) - {anchor_idx}
+
+    def dfs(rem, cur_occ, cur_open, cur_paired):
+        if not rem:
+            return (cur_occ, cur_paired) if not cur_open else None
+        if not cur_open:
+            return None
+        best_cands = None
+        for tr, tc in sorted(cur_open):
+            cands = []
+            for idx in rem:
+                body, conns = parsed[idx]
+                for cr, cc in conns:
+                    dr, dc = tr - cr, tc - cc
+                    ok = True
+                    new_body = {}
+                    for br, bc, bv in body:
+                        nr, nc = br + dr, bc + dc
+                        if (not (0 <= nr < H and 0 <= nc < W) or
+                                (nr, nc) in cur_occ or (nr, nc) in cur_open or (nr, nc) in cur_paired):
+                            ok = False
+                            break
+                        new_body[(nr, nc)] = bv
+                    if not ok:
+                        continue
+                    new_open, new_paired = set(), set()
+                    for kr, kc in conns:
+                        nr, nc = kr + dr, kc + dc
+                        if (not (0 <= nr < H and 0 <= nc < W) or
+                                (nr, nc) in cur_occ or (nr, nc) in cur_paired):
+                            ok = False
+                            break
+                        if (nr, nc) in cur_open:
+                            new_paired.add((nr, nc))
+                        else:
+                            new_open.add((nr, nc))
+                    if ok:
+                        cands.append((idx, new_body, new_open, new_paired))
+            if not cands:
+                return None
+            if best_cands is None or len(cands) < len(best_cands):
+                best_cands = cands
+                if len(best_cands) == 1:
+                    break
+        for idx, new_body, new_open, new_paired in best_cands:
+            res = dfs(rem - {idx}, {**cur_occ, **new_body},
+                      (cur_open - new_paired) | new_open, cur_paired | new_paired)
+            if res is not None:
+                return res
+        return None
+
+    res = dfs(remaining, occ, open_c, paired_c)
+    if res is None:
+        return g
+    final_occ, final_paired = res
+    out = np.full((H, W), bg, dtype=int)
+    for (r, c), v in final_occ.items():
+        out[r, c] = v
+    for r, c in final_paired:
+        out[r, c] = conn_col
+    return out
+
+
+def bar_notch_rectangle_stack(g: np.ndarray) -> np.ndarray:
+    """Dock rigid puzzle pieces into spanning-bar notches to form solid protruding rectangles."""
+    H, W = g.shape
+    bg = int(np.bincount(g.ravel()).argmax())
+
+    def get_comps(grid):
+        gh, gw = grid.shape
+        vis = np.zeros((gh, gw), dtype=bool)
+        cs = []
+        for r in range(gh):
+            for c in range(gw):
+                if grid[r, c] != bg and not vis[r, c]:
+                    q = deque([(r, c)])
+                    vis[r, c] = True
+                    cells = []
+                    while q:
+                        cr, cc = q.popleft()
+                        cells.append((cr, cc, int(grid[cr, cc])))
+                        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                            nr, nc = cr + dr, cc + dc
+                            if 0 <= nr < gh and 0 <= nc < gw and not vis[nr, nc] and grid[nr, nc] != bg:
+                                vis[nr, nc] = True
+                                q.append((nr, nc))
+                    cs.append(cells)
+        return cs
+
+    comps = get_comps(g)
+    if len(comps) < 2:
+        return g
+    comps.sort(key=len, reverse=True)
+    bar = comps[0]
+    rs_b = [r for r, _, _ in bar]
+    cs_b = [c for _, c, _ in bar]
+    rot = 0
+    if max(rs_b) - min(rs_b) + 1 == H and max(cs_b) - min(cs_b) + 1 < W:
+        rot = 1
+        g = np.rot90(g, 1)
+        H, W = g.shape
+        comps = get_comps(g)
+        comps.sort(key=len, reverse=True)
+        bar = comps[0]
+        rs_b = [r for r, _, _ in bar]
+        cs_b = [c for _, c, _ in bar]
+
+    pieces = comps[1:]
+    if max(cs_b) - min(cs_b) + 1 != W or len(pieces) > 10:
+        return np.rot90(g, -rot) if rot else g
+    r_min, r_max = min(rs_b), max(rs_b)
+    bar_set = {(r, c) for r, c, _ in bar}
+    bar_col = bar[0][2]
+
+    notches = []
+    nvis = set()
+    for side, start_r in [('top', r_min), ('bot', r_max)]:
+        for c in range(W):
+            if (start_r, c) not in bar_set and (start_r, c) not in nvis:
+                q = deque([(start_r, c)])
+                nvis.add((start_r, c))
+                ncells = set()
+                touches_other = False
+                while q:
+                    cr, cc = q.popleft()
+                    ncells.add((cr, cc))
+                    if (side == 'top' and cr == r_max) or (side == 'bot' and cr == r_min):
+                        touches_other = True
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = cr + dr, cc + dc
+                        if r_min <= nr <= r_max and 0 <= nc < W and (nr, nc) not in bar_set and (nr, nc) not in nvis:
+                            nvis.add((nr, nc))
+                            q.append((nr, nc))
+                if not touches_other:
+                    notches.append((side, ncells))
+
+    norm_pieces = []
+    for cells in pieces:
+        mr = min(r for r, _, _ in cells)
+        mc = min(c for _, c, _ in cells)
+        col = cells[0][2]
+        rel = frozenset((r - mr, c - mc) for r, c, _ in cells)
+        norm_pieces.append((col, rel))
+
+    notch_cands = []
+    for side, ncells in notches:
+        nr0, nc0 = min(ncells)
+        cands = []
+        for pi, (col, rel) in enumerate(norm_pieces):
+            for rr, cc in rel:
+                dr, dc = nr0 - rr, nc0 - cc
+                placed = {(r + dr, c + dc) for r, c in rel}
+                if not ncells.issubset(placed):
+                    continue
+                if any(r < 0 or r >= H or c < 0 or c >= W or (r, c) in bar_set for r, c in placed):
+                    continue
+                if {(r, c) for r, c in placed if r_min <= r <= r_max} != ncells:
+                    continue
+                if side == 'top' and any(r > r_max for r, _ in placed):
+                    continue
+                if side == 'bot' and any(r < r_min for r, _ in placed):
+                    continue
+                cands.append((pi, placed))
+        if cands:
+            notch_cands.append((side, ncells, cands))
+    if not notch_cands:
+        return np.rot90(g, -rot) if rot else g
+
+    def find_stacks(side, base_pi, base_placed, rem):
+        results = []
+        base_out = {(r, c) for r, c in base_placed if (r < r_min if side == 'top' else r > r_max)}
+        if not base_out:
+            return results
+        init_dict = {base_pi: base_placed}
+
+        def dfs_stack(occ_out, used, pdict):
+            rs = [r for r, _ in occ_out]
+            cs = [c for _, c in occ_out]
+            r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
+            holes = [(r, c) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1) if (r, c) not in occ_out]
+            if not holes:
+                results.append((frozenset(used), dict(pdict)))
+                target_r = (r0 - 1) if side == 'top' else (r1 + 1)
+                if 0 <= target_r < H:
+                    for pi in sorted(rem - used):
+                        _, rel = norm_pieces[pi]
+                        for tc in range(c0, c1 + 1):
+                            for rr, cc in rel:
+                                dr, dc = target_r - rr, tc - cc
+                                placed = {(r + dr, c + dc) for r, c in rel}
+                                if any(r < 0 or r >= H or c < 0 or c >= W or (r, c) in bar_set or (r, c) in occ_out
+                                       for r, c in placed):
+                                    continue
+                                if side == 'top' and any(r >= r_min for r, _ in placed):
+                                    continue
+                                if side == 'bot' and any(r <= r_max for r, _ in placed):
+                                    continue
+                                pdict[pi] = placed
+                                dfs_stack(occ_out | placed, used | {pi}, pdict)
+                                del pdict[pi]
+            else:
+                hr, hc = max(holes) if side == 'top' else min(holes)
+                for pi in sorted(rem - used):
+                    _, rel = norm_pieces[pi]
+                    for rr, cc in rel:
+                        dr, dc = hr - rr, hc - cc
+                        placed = {(r + dr, c + dc) for r, c in rel}
+                        if any(r < 0 or r >= H or c < 0 or c >= W or (r, c) in bar_set or (r, c) in occ_out
+                               for r, c in placed):
+                            continue
+                        if side == 'top' and any(r >= r_min for r, _ in placed):
+                            continue
+                        if side == 'bot' and any(r <= r_max for r, _ in placed):
+                            continue
+                        pdict[pi] = placed
+                        dfs_stack(occ_out | placed, used | {pi}, pdict)
+                        del pdict[pi]
+
+        dfs_stack(base_out, {base_pi}, init_dict)
+        return results
+
+    all_rem = frozenset(range(len(norm_pieces)))
+
+    def solve_notches(ni, rem, chosen):
+        if not rem:
+            return chosen
+        if ni >= len(notch_cands):
+            return None
+        side, _, cands = notch_cands[ni]
+        for base_pi, base_placed in cands:
+            if base_pi not in rem:
+                continue
+            stacks = find_stacks(side, base_pi, base_placed, rem)
+            stacks.sort(key=lambda x: len(x[0]), reverse=True)
+            for used, pdict in stacks:
+                if any(p & q for p in pdict.values() for cp in chosen for q in cp.values()):
+                    continue
+                res = solve_notches(ni + 1, rem - used, chosen + [pdict])
+                if res is not None:
+                    return res
+        return solve_notches(ni + 1, rem, chosen)
+
+    sol = solve_notches(0, all_rem, [])
+    if sol is None:
+        return np.rot90(g, -rot) if rot else g
+    out = np.full((H, W), bg, dtype=int)
+    for r, c in bar_set:
+        out[r, c] = bar_col
+    for pdict in sol:
+        for pi, placed in pdict.items():
+            col = norm_pieces[pi][0]
+            for r, c in placed:
+                out[r, c] = col
+    return np.rot90(out, -rot) if rot else out
+
+
 V36_SKILLS = {
     'diagonal_ray_and_connect': diagonal_ray_and_connect,
     'concave_cavity_eject': concave_cavity_eject,
@@ -1729,4 +2032,6 @@ V36_SKILLS = {
     'door_flood_ray_network': door_flood_ray_network,
     'bar_singleton_ray_template': bar_singleton_ray_template,
     'anchor_periodic_wave': anchor_periodic_wave,
+    'connector_graph_assembly': connector_graph_assembly,
+    'bar_notch_rectangle_stack': bar_notch_rectangle_stack,
 }
