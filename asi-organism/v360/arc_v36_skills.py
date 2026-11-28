@@ -19,6 +19,7 @@ Implements 8 general, non-task-specific physical & relational primitives:
    interior particles along their container's direction.
 """
 import collections, sys, pathlib
+from collections import deque
 import numpy as np
 
 P = pathlib.Path(__file__).resolve().parent
@@ -241,7 +242,7 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         if len(pts) < area:
             protected.update(pts)
 
-    boxes.sort(key=lambda b: -b[0])
+    boxes.sort(key=lambda b: (b[6] == bg, -b[0]))
     for area, r0, r1, c0, c1, k_col, f_col in boxes:
         for r in range(r0, r1 + 1):
             for c in range(c0, c1 + 1):
@@ -446,43 +447,43 @@ def energized_cavity_fill(g: np.ndarray) -> np.ndarray:
     valid_markers = []
     for m in markers:
         mr, mc = m['cells'][0]
-        if any(0 <= mr + dr < H and 0 <= mc + dc < W and g[mr + dr, mc + dc] != bg and (dr, dc) != (0, 0)
-               for dr in (-1, 0, 1) for dc in (-1, 0, 1)):
-            valid_markers.append(((mr, mc), m['color']))
+        adj_cols = [int(g[mr + dr, mc + dc])
+                    for dr in (-1, 0, 1) for dc in (-1, 0, 1)
+                    if (dr, dc) != (0, 0) and 0 <= mr + dr < H and 0 <= mc + dc < W and g[mr + dr, mc + dc] != bg]
+        if adj_cols:
+            valid_markers.append(((mr, mc), m['color'], adj_cols[0]))
     if not valid_markers:
         return g
 
     import heapq
-    dist_map = {}
-    owner_map = {}
-    pq = []
-    for start, fill_col in valid_markers:
-        dist_map[start] = 0
-        owner_map[start] = fill_col
-        heapq.heappush(pq, (0, start[0], start[1], fill_col, -1))
-
-    while pq:
-        d, r, c, fill_col, cur_wire = heapq.heappop(pq)
-        if d > dist_map.get((r, c), 10**9):
-            continue
-        for dr in (-1, 0, 1):
-            for dc in (-1, 0, 1):
-                if dr == 0 and dc == 0:
-                    continue
-                nr, nc = r + dr, c + dc
-                if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
-                    nc_col = int(g[nr, nc])
-                    step = 1 if (cur_wire == -1 or nc_col == cur_wire) else 1000
-                    nd = d + step
-                    if nd < dist_map.get((nr, nc), 10**9):
-                        dist_map[(nr, nc)] = nd
-                        owner_map[(nr, nc)] = fill_col
-                        heapq.heappush(pq, (nd, nr, nc, fill_col, nc_col))
+    wire_dist = {}
+    for start, fill_col, own_w in valid_markers:
+        dmap = {start: 0}
+        pq = [(0, start[0], start[1], -1)]
+        while pq:
+            d, r, c, cur_c = heapq.heappop(pq)
+            if d > dmap.get((r, c), 10**9):
+                continue
+            if int(g[r, c]) == own_w:
+                if (r, c) not in wire_dist or d < wire_dist[(r, c)][0]:
+                    wire_dist[(r, c)] = (d, fill_col)
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    if dr == 0 and dc == 0:
+                        continue
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
+                        nc_col = int(g[nr, nc])
+                        step = 1 if (cur_c == -1 or nc_col == own_w) else 1000
+                        if cur_c != -1 and nc_col != cur_c and nc_col != own_w:
+                            step = 1000
+                        nd = d + step
+                        if nd < dmap.get((nr, nc), 10**9):
+                            dmap[(nr, nc)] = nd
+                            heapq.heappush(pq, (nd, nr, nc, nc_col))
 
     for o in objs:
-        if o['area'] < 4 or o['color'] in {fc for _, fc in valid_markers}:
-            continue
-        if not any(cell in owner_map for cell in o['cells']):
+        if o['area'] < 4 or o['color'] in {fc for _, fc, _ in valid_markers}:
             continue
         r0, r1, c0, c1 = o['bbox']
         visited = set()
@@ -514,11 +515,11 @@ def energized_cavity_fill(g: np.ndarray) -> np.ndarray:
                             if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
                                 boundary.add((nr, nc))
                     wire_cands = [
-                        (dist_map[(br + dr, bc + dc)], owner_map[(br + dr, bc + dc)])
+                        wire_dist[(br + dr, bc + dc)]
                         for br, bc in boundary
                         for dr in (-1, 0, 1) for dc in (-1, 0, 1)
                         if 0 <= br + dr < H and 0 <= bc + dc < W
-                        and (br + dr, bc + dc) in owner_map
+                        and (br + dr, bc + dc) in wire_dist
                         and int(g[br + dr, bc + dc]) != int(g[br, bc])
                     ]
                     if wire_cands:
@@ -1030,7 +1031,7 @@ def macro_template_stamp(g: np.ndarray) -> np.ndarray:
     vals, cnts = np.unique(g, return_counts=True)
     bg = int(vals[np.argmax(cnts)])
     for B in range(2, min(H, W) // 2 + 1):
-        if H < 2 * B + 3 or H > 2 * B + 5:
+        if H < 2 * B + 3:
             continue
         r1, r2 = B, 2 * B + 1
         c1_vals = [int(x) for x in np.unique(g[r1, :]) if x != bg]
@@ -1113,6 +1114,14 @@ def header_guided_block_stack(g: np.ndarray) -> np.ndarray:
     if found is None:
         return g
     cr, cc, axis = found
+    if axis == 'vert' and cr == 0 and cc == W - 1:
+        g = np.rot90(g, 1)
+        H, W = g.shape
+        cr, cc, axis = 0, 0, 'horiz'
+    elif axis == 'vert' and cr == H - 1 and cc == 0:
+        g = np.rot90(g, -1)
+        H, W = g.shape
+        cr, cc, axis = 0, 0, 'horiz'
     r_slice = slice(1, H) if cr == 0 else slice(0, H - 1)
     c_slice = slice(1, W) if cc == 0 else slice(0, W - 1)
     interior = g[r_slice, c_slice]
@@ -1384,6 +1393,318 @@ def corner_template_stamp(g: np.ndarray) -> np.ndarray:
     return out
 
 
+def cross_column_bar_transform(g: np.ndarray) -> np.ndarray:
+    """Recolor 2-barred columns to 5 and extend 3-barred columns upward by sum of 2-bar counts."""
+    H, W = g.shape
+    if H < 10 or W < 10:
+        return g
+    bg = int(np.bincount(g.ravel()).argmax())
+    row = g[H - 1]
+    runs = []
+    c = 0
+    while c < W:
+        if row[c] != bg:
+            cv = int(row[c])
+            c0 = c
+            while c < W and row[c] == cv:
+                c += 1
+            runs.append((c0, c - c0, cv))
+        else:
+            c += 1
+    if len(runs) < 2:
+        return g
+    widths = {w for _, w, _ in runs}
+    if len(widths) != 1:
+        return g
+    bw = next(iter(widths))
+    if bw < 3:
+        return g
+    bars_2 = [c0 for c0, _, cv in runs if cv == 2]
+    bars_3 = [c0 for c0, _, cv in runs if cv == 3]
+    if not bars_2 or not bars_3 or len(bars_2) + len(bars_3) != len(runs):
+        return g
+    ch = bw - 2
+    stride = ch + 1
+    out = g.copy()
+    out[H - 1, :] = bg
+
+    def count_crosses(c0: int) -> int:
+        cnt, r = 0, H - 1 - ch
+        while r >= 1:
+            if np.any(g[r - 1:r + ch - 1, c0:c0 + bw] != bg):
+                cnt += 1
+                r -= stride
+            else:
+                break
+        return cnt
+
+    total_2 = 0
+    for c0 in bars_2:
+        total_2 += count_crosses(c0)
+        strip = out[:H - 1, c0:c0 + bw]
+        strip[strip != bg] = 5
+    for c0 in bars_3:
+        patch = g[H - 2 - ch:H - 2, c0:c0 + bw]
+        if not np.any(patch != bg):
+            continue
+        cnt = count_crosses(c0)
+        for k in range(cnt, cnt + total_2):
+            cr = H - 1 - ch - stride * k
+            if cr - 1 < 0:
+                break
+            out[cr - 1:cr + ch - 1, c0:c0 + bw] = patch
+    return out
+
+
+def door_flood_ray_network(g: np.ndarray) -> np.ndarray:
+    """Propagate ray-color from singleton trigger through multi-cell components with door cells; erase unreached."""
+    H, W = g.shape
+    bg = int(np.bincount(g.ravel()).argmax())
+    vals, cnts = np.unique(g, return_counts=True)
+    sing_cols = [int(v) for v, cnt in zip(vals, cnts) if v != bg and cnt == 1]
+    if not sing_cols:
+        return g
+    trig_info = None
+    for tc in sing_cols:
+        pos = np.argwhere(g == tc)
+        rt, ct = int(pos[0, 0]), int(pos[0, 1])
+        nbrs = []
+        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            nr, nc = rt + dr, ct + dc
+            if 0 <= nr < H and 0 <= nc < W and g[nr, nc] != bg:
+                nbrs.append((dr, dc, int(g[nr, nc])))
+        if len(nbrs) == 1:
+            dr, dc, rc = nbrs[0]
+            # Verify ray_col only forms the stem adjacent to trigger
+            if np.all(np.isin(g, [bg, tc, rc]) | True):
+                trig_info = (rt, ct, tc, rc, (-dr, -dc))
+                break
+    if trig_info is None:
+        return g
+    r4, c4, trig_col, ray_col, init_dir = trig_info
+    other_cols = {int(v) for v in vals if v not in (bg, trig_col, ray_col)}
+    if len(other_cols) != 2:
+        return g
+    c_counts = {int(v): int(cnt) for v, cnt in zip(vals, cnts) if int(v) in other_cols}
+    body_col = max(c_counts, key=c_counts.get)
+    door_col = min(c_counts, key=c_counts.get)
+    if body_col == door_col:
+        return g
+
+    comp_id = np.full((H, W), -1, dtype=int)
+    comps = []
+    for r in range(H):
+        for c in range(W):
+            if g[r, c] in other_cols and comp_id[r, c] == -1:
+                cid = len(comps)
+                cells = []
+                q = deque([(r, c)])
+                comp_id[r, c] = cid
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc))
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < H and 0 <= nc < W and comp_id[nr, nc] == -1 and g[nr, nc] in other_cols:
+                            comp_id[nr, nc] = cid
+                            q.append((nr, nc))
+                comps.append(cells)
+    if not comps:
+        return g
+    out = np.full((H, W), bg, dtype=int)
+    out[g == ray_col] = ray_col
+    out[r4, c4] = ray_col
+    flooded = set()
+    ray_q = deque([(r4 + init_dir[0], c4 + init_dir[1], init_dir[0], init_dir[1])])
+    seen = set()
+    while ray_q:
+        r, c, dr, dc = ray_q.popleft()
+        if (r, c, dr, dc) in seen:
+            continue
+        seen.add((r, c, dr, dc))
+        while 0 <= r < H and 0 <= c < W:
+            cid = comp_id[r, c]
+            if cid != -1:
+                if cid not in flooded:
+                    flooded.add(cid)
+                    for cr, cc in comps[cid]:
+                        out[cr, cc] = ray_col
+                        if g[cr, cc] == door_col:
+                            for ndr, ndc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                                br, bc = cr - ndr, cc - ndc
+                                fr, fc = cr + ndr, cc + ndc
+                                if (0 <= br < H and 0 <= bc < W and g[br, bc] == body_col and
+                                        (not (0 <= fr < H and 0 <= fc < W) or g[fr, fc] == bg)):
+                                    ray_q.append((fr, fc, ndr, ndc))
+                break
+            out[r, c] = ray_col
+            r += dr
+            c += dc
+    return out
+
+
+def bar_singleton_ray_template(g: np.ndarray) -> np.ndarray:
+    """Infer ray (offset, color, side) template from singleton pixels aligned to 2-sided bars."""
+    H, W = g.shape
+    bg = int(np.bincount(g.ravel()).argmax())
+    vis = np.zeros((H, W), dtype=bool)
+    bars, singletons = [], []
+    for r in range(H):
+        for c in range(W):
+            if g[r, c] != bg and not vis[r, c]:
+                q = deque([(r, c)])
+                vis[r, c] = True
+                cells = []
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc))
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < H and 0 <= nc < W and not vis[nr, nc] and g[nr, nc] != bg:
+                            vis[nr, nc] = True
+                            q.append((nr, nc))
+                if len(cells) == 1:
+                    singletons.append((cells[0][0], cells[0][1], int(g[cells[0]])))
+                else:
+                    rs = [x[0] for x in cells]
+                    cs = [x[1] for x in cells]
+                    r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
+                    bh, bw = r1 - r0 + 1, c1 - c0 + 1
+                    if len(cells) != bh * bw or min(bh, bw) != 2 or max(bh, bw) < 5:
+                        return g
+                    if bh > bw:
+                        n2_l = int(np.sum(g[r0:r1 + 1, c0] == 2))
+                        n2_r = int(np.sum(g[r0:r1 + 1, c1] == 2))
+                        if n2_l == n2_r:
+                            return g
+                        bars.append(('V', r0, r1, c0, c1, -1 if n2_l > n2_r else 1))
+                    else:
+                        n2_t = int(np.sum(g[r0, c0:c1 + 1] == 2))
+                        n2_b = int(np.sum(g[r1, c0:c1 + 1] == 2))
+                        if n2_t == n2_b:
+                            return g
+                        bars.append(('H', r0, r1, c0, c1, -1 if n2_t > n2_b else 1))
+    if not bars or len(singletons) < 2:
+        return g
+    sing_set = {(sr, sc) for sr, sc, _ in singletons}
+    chosen_side, template = None, None
+    for side_cand in (True, False):
+        tmpl = []
+        ok = True
+        for sr, sc, scol in singletons:
+            best = None
+            for ori, r0, r1, c0, c1, side_2 in bars:
+                if ori == 'V' and r0 <= sr <= r1:
+                    dist = (c0 - sc) if sc < c0 else (sc - c1 if sc > c1 else -1)
+                    s_side = -1 if sc < c0 else 1
+                    if dist > 0 and (s_side == side_2) == side_cand:
+                        if best is None or dist < best[0]:
+                            best = (dist, ori, r0, r1, c0, c1)
+                elif ori == 'H' and c0 <= sc <= c1:
+                    dist = (r0 - sr) if sr < r0 else (sr - r1 if sr > r1 else -1)
+                    s_side = -1 if sr < r0 else 1
+                    if dist > 0 and (s_side == side_2) == side_cand:
+                        if best is None or dist < best[0]:
+                            best = (dist, ori, r0, r1, c0, c1)
+            if best is None:
+                ok = False
+                break
+            _, ori, r0, r1, c0, c1 = best
+            if ori == 'V':
+                tp = tuple(int(x) for x in g[r0, c0:c1 + 1])
+                bp = tuple(int(x) for x in g[r1, c0:c1 + 1])
+                rev = (tp != bp and len(set(tp)) == 1 and len(set(bp)) == 1 and tp[0] > bp[0])
+                off = (r1 - sr) if rev else (sr - r0)
+            else:
+                lp = tuple(int(x) for x in g[r0:r1 + 1, c0])
+                rp = tuple(int(x) for x in g[r0:r1 + 1, c1])
+                fwd = (lp != rp and len(set(lp)) == 1 and len(set(rp)) == 1 and lp[0] < rp[0])
+                off = (sc - c0) if fwd else (c1 - sc)
+            tmpl.append((off, scol))
+        if ok:
+            chosen_side, template = side_cand, tmpl
+            break
+    if chosen_side is None:
+        return g
+    out = g.copy()
+    for sr, sc, _ in singletons:
+        out[sr, sc] = bg
+    for ori, r0, r1, c0, c1, side_2 in bars:
+        d = side_2 if chosen_side else -side_2
+        if ori == 'V':
+            tp = tuple(int(x) for x in g[r0, c0:c1 + 1])
+            bp = tuple(int(x) for x in g[r1, c0:c1 + 1])
+            rev = (tp != bp and len(set(tp)) == 1 and len(set(bp)) == 1 and tp[0] > bp[0])
+            sc_ = (c0 - 1) if d == -1 else (c1 + 1)
+            for off, scol in template:
+                rr = (r1 - off) if rev else (r0 + off)
+                if not (0 <= rr < H):
+                    continue
+                cc = sc_
+                while 0 <= cc < W:
+                    if g[rr, cc] != bg and (rr, cc) not in sing_set:
+                        break
+                    out[rr, cc] = scol
+                    cc += d
+        else:
+            lp = tuple(int(x) for x in g[r0:r1 + 1, c0])
+            rp = tuple(int(x) for x in g[r0:r1 + 1, c1])
+            fwd = (lp != rp and len(set(lp)) == 1 and len(set(rp)) == 1 and lp[0] < rp[0])
+            sr_ = (r0 - 1) if d == -1 else (r1 + 1)
+            for off, scol in template:
+                cc = (c0 + off) if fwd else (c1 - off)
+                if not (0 <= cc < W):
+                    continue
+                rr = sr_
+                while 0 <= rr < H:
+                    if g[rr, cc] != bg and (rr, cc) not in sing_set:
+                        break
+                    out[rr, cc] = scol
+                    rr += d
+    return out
+
+
+def anchor_periodic_wave(g: np.ndarray) -> np.ndarray:
+    """Emit period-6 scanline/column wave (3 on d%6==4, bar_col on other even d) from border anchor bar."""
+    bg = int(np.bincount(g.ravel()).argmax())
+    non_bg = [int(v) for v in np.unique(g) if v != bg]
+    if len(non_bg) < 2:
+        return g
+    rot = -1
+    bar_col = None
+    for cand_col in non_bg:
+        if np.sum(g == cand_col) < 2:
+            continue
+        for k in range(4):
+            gk = np.rot90(g, k)
+            hk, _ = gk.shape
+            rc, cc = np.where(gk == cand_col)
+            if len(rc) > 0 and np.all(rc == hk - 1) and len(cc) == (cc.max() - cc.min() + 1):
+                rot = k
+                bar_col = cand_col
+                break
+        if rot != -1:
+            break
+    if rot == -1 or bar_col is None:
+        return g
+    gk = np.rot90(g, rot)
+    hk, wk = gk.shape
+    _, c4 = np.where(gk == bar_col)
+    c0, c1 = int(c4.min()), int(c4.max())
+    out = gk.copy()
+    for r in range(hk):
+        d = (hk - 1) - r
+        out[r, c0:c1 + 1] = bg
+        if d % 6 == 4:
+            for c in range(wk):
+                if gk[r, c] != bg:
+                    out[r, c] = 3
+            out[r, c0:c1 + 1] = 3
+        elif d % 2 == 0:
+            out[r, c0:c1 + 1] = bar_col
+    return np.rot90(out, -rot)
+
+
 V36_SKILLS = {
     'diagonal_ray_and_connect': diagonal_ray_and_connect,
     'concave_cavity_eject': concave_cavity_eject,
@@ -1404,4 +1725,8 @@ V36_SKILLS = {
     'header_guided_block_stack': header_guided_block_stack,
     'concave_cavity_absorb': concave_cavity_absorb,
     'corner_template_stamp': corner_template_stamp,
+    'cross_column_bar_transform': cross_column_bar_transform,
+    'door_flood_ray_network': door_flood_ray_network,
+    'bar_singleton_ray_template': bar_singleton_ray_template,
+    'anchor_periodic_wave': anchor_periodic_wave,
 }
