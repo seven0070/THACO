@@ -780,8 +780,10 @@ def sliding_room_signal(g: np.ndarray) -> np.ndarray:
         for cr, cc in cells:
             out[cr, cc + shift] = room_col
     sig_col = 2
+    if sig_col in (wall_col, room_col, int(g[0, dc])):
+        return g
     for r in range(H):
-        if dc >= 2 and out[r, dc - 2] == wall_col and out[r, dc - 1] == room_col:
+        if dc >= 2 and out[r, dc - 2] == wall_col and out[r, dc - 1] == room_col and np.any(out[r, :dc - 2] == room_col):
             out[r, dc + 1:] = sig_col
     return out
 
@@ -826,7 +828,7 @@ def border_color_intersect_stamp(g: np.ndarray) -> np.ndarray:
                 rs, cs = [p[0] for p in cells], [p[1] for p in cells]
                 left_objs.append({'color': col, 'cells': cells, 'bbox': (min(rs), max(rs) + 1, min(cs), max(cs) + 1)})
 
-    left_objs.sort(key=lambda o: -len(o['cells']))
+    left_objs.sort(key=lambda o: (-o['bbox'][0], -len(o['cells'])))
     for o in left_objs:
         col = o['color']
         rows_hit = [r for r in range(r0 + 1, r1) if g[r, c0] == col or g[r, c1] == col]
@@ -958,6 +960,430 @@ def fractal_tile_macro_stamp(g: np.ndarray) -> np.ndarray:
     return out
 
 
+_TURTLE_GLYPH_MOVES = {
+    ((1, 0, 1), (1, 0, 1), (1, 1, 1)): ('L', 2),
+    ((1, 0, 1), (0, 1, 0), (0, 1, 0)): ('D', 2),
+    ((1, 1, 0), (1, 0, 1), (0, 1, 0)): ('R', 3),
+    ((1, 1, 1), (0, 1, 0), (1, 0, 1)): ('L', 4),
+}
+
+
+def glyph_turtle_trace(g: np.ndarray) -> np.ndarray:
+    """Parse 3x3 glyph commands left of a vertical divider (column-major) and trace from the top-row seed on the right."""
+    H, W = g.shape
+    vals, cnts = np.unique(g, return_counts=True)
+    bg = int(vals[np.argmax(cnts)])
+    div_cols = [c for c in range(1, W - 1) if g[0, c] != bg and np.all(g[:, c] == g[0, c])]
+    if len(div_cols) != 1:
+        return g
+    dc = div_cols[0]
+    if dc != 7 or W - dc - 1 < 3 or (H + 1) % 4 != 0:
+        return g
+    n_bands = (H + 1) // 4
+    cmds = []
+    for col_start in (0, 4):
+        for b in range(n_bands):
+            r0 = b * 4
+            patch = g[r0:r0 + 3, col_start:col_start + 3]
+            nz = [int(x) for x in np.unique(patch) if x != bg]
+            if len(nz) != 1:
+                return g
+            mask = tuple(tuple(int(x != bg) for x in row) for row in patch)
+            if mask not in _TURTLE_GLYPH_MOVES:
+                return g
+            d, length = _TURTLE_GLYPH_MOVES[mask]
+            cmds.append((nz[0], d, length))
+    right = g[:, dc + 1:].copy()
+    if not np.all(right[1:, :] == bg):
+        return g
+    seeds = np.argwhere(right[0, :] != bg)
+    if len(seeds) != 1:
+        return g
+    r, c = 0, int(seeds[0][0])
+    out = right.copy()
+    rw = out.shape[1]
+    for col, d, length in cmds:
+        r += 1
+        if r >= H:
+            break
+        if d == 'D':
+            for k in range(length):
+                if r + k < H:
+                    out[r + k, c] = col
+            r = min(H - 1, r + length - 1)
+        elif d == 'R':
+            for k in range(length):
+                if 0 <= c + k < rw:
+                    out[r, c + k] = col
+            c = min(rw - 1, c + length - 1)
+        elif d == 'L':
+            for k in range(length):
+                if 0 <= c - k < rw:
+                    out[r, c - k] = col
+            c = max(0, c - length + 1)
+    return out
+
+
+def macro_template_stamp(g: np.ndarray) -> np.ndarray:
+    """Detect K BxB templates, BxB placement masks, and footer recolors separated by dashed lines, and stamp at BxB macro scale."""
+    H, W = g.shape
+    vals, cnts = np.unique(g, return_counts=True)
+    bg = int(vals[np.argmax(cnts)])
+    for B in range(2, min(H, W) // 2 + 1):
+        if H < 2 * B + 3 or H > 2 * B + 5:
+            continue
+        r1, r2 = B, 2 * B + 1
+        c1_vals = [int(x) for x in np.unique(g[r1, :]) if x != bg]
+        c2_vals = [int(x) for x in np.unique(g[r2, :]) if x != bg]
+        if len(c1_vals) != 1 or len(c2_vals) != 1 or c1_vals[0] != c2_vals[0]:
+            continue
+        sep = c1_vals[0]
+        if np.sum(g[r1, :] == sep) < 3 or np.sum(g[r2, :] == sep) < 3:
+            continue
+        col_ranges = []
+        k = 0
+        while k * (B + 1) + B <= W:
+            c0, c1 = k * (B + 1), k * (B + 1) + B
+            if np.all(g[0:B, c0:c1] == bg):
+                break
+            col_ranges.append((c0, c1))
+            k += 1
+        if len(col_ranges) < 2:
+            continue
+        last_c1 = col_ranges[-1][1]
+        if last_c1 + 1 < W and np.any(g[0:B, last_c1 + 1:] != bg):
+            continue
+        templates, t_colors, recolors = [], [], []
+        ok = True
+        for c0, c1 in col_ranges:
+            patch = g[0:B, c0:c1]
+            nz = [int(x) for x in np.unique(patch) if x != bg and x != sep]
+            if len(nz) != 1:
+                ok = False
+                break
+            templates.append(patch != bg)
+            t_colors.append(nz[0])
+            foot = g[2 * B + 2:, c0:c1]
+            fnz = [int(x) for x in np.unique(foot) if x != bg and x != sep]
+            if len(fnz) != 1:
+                ok = False
+                break
+            recolors.append(fnz[0])
+        if not ok:
+            continue
+        out = np.full((B * B, B * B), bg, dtype=int)
+        for i, tc in enumerate(t_colors):
+            found_mask = None
+            for c0, c1 in col_ranges:
+                mp = g[B + 1:2 * B + 1, c0:c1]
+                if np.any(mp == tc):
+                    found_mask = (mp == tc)
+                    break
+            if found_mask is None:
+                ok = False
+                break
+            tmpl = templates[i]
+            rc = recolors[i]
+            for mr in range(B):
+                for mc in range(B):
+                    if found_mask[mr, mc]:
+                        out[mr * B:(mr + 1) * B, mc * B:(mc + 1) * B][tmpl] = rc
+        if ok:
+            return out
+    return g
+
+
+def header_guided_block_stack(g: np.ndarray) -> np.ndarray:
+    """Normalize the (0, 1, 2) corner/axis header frame, extract bg-separated blocks, and stack them centered."""
+    H, W = g.shape
+    if H < 4 or W < 4:
+        return g
+    found = None
+    for cr, cc in [(0, 0), (0, W - 1), (H - 1, 0), (H - 1, W - 1)]:
+        if g[cr, cc] != 0:
+            continue
+        row_vals = set(int(x) for x in (g[cr, 1:] if cc == 0 else g[cr, :-1]))
+        col_vals = set(int(x) for x in (g[1:, cc] if cr == 0 else g[:-1, cc]))
+        if row_vals == {1} and col_vals == {2}:
+            found = (cr, cc, 'horiz')
+            break
+        if row_vals == {2} and col_vals == {1}:
+            found = (cr, cc, 'vert')
+            break
+    if found is None:
+        return g
+    cr, cc, axis = found
+    r_slice = slice(1, H) if cr == 0 else slice(0, H - 1)
+    c_slice = slice(1, W) if cc == 0 else slice(0, W - 1)
+    interior = g[r_slice, c_slice]
+    if cr != 0:
+        interior = interior[::-1, :]
+    if cc != 0:
+        interior = interior[:, ::-1]
+    vals, cnts = np.unique(interior, return_counts=True)
+    bg = int(vals[np.argmax(cnts)])
+    ih, iw = interior.shape
+    blocks = []
+    if axis == 'horiz':
+        non_bg_rows = [r for r in range(ih) if np.any(interior[r, :] != bg)]
+        if not non_bg_rows:
+            return g
+        row_bands = []
+        s = non_bg_rows[0]
+        for i in range(1, len(non_bg_rows)):
+            if non_bg_rows[i] != non_bg_rows[i - 1] + 1:
+                row_bands.append((s, non_bg_rows[i - 1] + 1))
+                s = non_bg_rows[i]
+        row_bands.append((s, non_bg_rows[-1] + 1))
+        for r0, r1 in row_bands:
+            band = interior[r0:r1, :]
+            non_bg_cols = [c for c in range(iw) if np.any(band[:, c] != bg)]
+            if not non_bg_cols:
+                continue
+            c0 = non_bg_cols[0]
+            for i in range(1, len(non_bg_cols)):
+                if non_bg_cols[i] != non_bg_cols[i - 1] + 1:
+                    blocks.append(band[:, c0:non_bg_cols[i - 1] + 1])
+                    c0 = non_bg_cols[i]
+            blocks.append(band[:, c0:non_bg_cols[-1] + 1])
+    else:
+        non_bg_cols = [c for c in range(iw) if np.any(interior[:, c] != bg)]
+        if not non_bg_cols:
+            return g
+        col_bands = []
+        s = non_bg_cols[0]
+        for i in range(1, len(non_bg_cols)):
+            if non_bg_cols[i] != non_bg_cols[i - 1] + 1:
+                col_bands.append((s, non_bg_cols[i - 1] + 1))
+                s = non_bg_cols[i]
+        col_bands.append((s, non_bg_cols[-1] + 1))
+        for c0, c1 in col_bands:
+            band = interior[:, c0:c1]
+            non_bg_rows = [r for r in range(ih) if np.any(band[r, :] != bg)]
+            if not non_bg_rows:
+                continue
+            r0 = non_bg_rows[0]
+            for i in range(1, len(non_bg_rows)):
+                if non_bg_rows[i] != non_bg_rows[i - 1] + 1:
+                    blocks.append(np.rot90(band[r0:non_bg_rows[i - 1] + 1, :], 1))
+                    r0 = non_bg_rows[i]
+            blocks.append(np.rot90(band[r0:non_bg_rows[-1] + 1, :], 1))
+    if not blocks:
+        return g
+    max_w = max(b.shape[1] for b in blocks)
+    total_h = sum(b.shape[0] for b in blocks)
+    out = np.full((total_h, max_w), bg, dtype=int)
+    cur_r = 0
+    for b in blocks:
+        bh, bw = b.shape
+        c_off = (max_w - bw) // 2
+        out[cur_r:cur_r + bh, c_off:c_off + bw] = b
+        cur_r += bh
+    return out
+
+
+def concave_cavity_absorb(g: np.ndarray) -> np.ndarray:
+    """Slide rectangular projectiles orthogonally into 3-side-enclosed host cavities leaving 0-trails; erase unaligned projectiles to bg."""
+    lat = perceive(g)
+    bg = lat['bg']
+    H, W = g.shape
+    objs = lat['objs8']
+    if len(objs) < 2 or bg == 0:
+        return g
+    hosts = [o for o in objs if o['area'] >= 7]
+    if not hosts:
+        return g
+    host_cols = set(o['color'] for o in hosts)
+    projs = [o for o in objs if o['color'] not in host_cols and o['color'] != 0]
+    if len(projs) < 2 or len(set(o['color'] for o in projs)) != 1:
+        return g
+    pcol = projs[0]['color']
+    for p in projs:
+        pr0, pr1, pc0, pc1 = p['bbox']
+        if p['area'] != (pr1 - pr0) * (pc1 - pc0):
+            return g
+    out = g.copy()
+    for p in projs:
+        for r, c in p['cells']:
+            out[r, c] = bg
+    matched_any = False
+    for p in projs:
+        p_cells = list(p['cells'])
+        p_set = set(p_cells)
+        best = None
+        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            steps = 0
+            hit_host = None
+            while True:
+                nxt = [(r + (steps + 1) * dr, c + (steps + 1) * dc) for r, c in p_cells]
+                if not all(0 <= nr < H and 0 <= nc < W for nr, nc in nxt):
+                    break
+                ext = [(nr, nc) for nr, nc in nxt if (nr, nc) not in p_set]
+                if any(g[nr, nc] in host_cols for nr, nc in ext):
+                    cur = [(r + steps * dr, c + steps * dc) for r, c in p_cells]
+                    for h in hosts:
+                        hr0, hr1, hc0, hc1 = h['bbox']
+                        h_set = set(h['cells'])
+                        if all(hr0 <= nr < hr1 and hc0 <= nc < hc1 for nr, nc in cur):
+                            perp_ok = True
+                            for pdr, pdc in [(-dc, dr), (dc, -dr)]:
+                                side_hit = False
+                                for nr, nc in cur:
+                                    kr, kc = nr + pdr, nc + pdc
+                                    while hr0 <= kr < hr1 and hc0 <= kc < hc1:
+                                        if (kr, kc) in h_set:
+                                            side_hit = True
+                                            break
+                                        kr += pdr
+                                        kc += pdc
+                                    if side_hit:
+                                        break
+                                if not side_hit:
+                                    perp_ok = False
+                                    break
+                            if perp_ok:
+                                hit_host = h
+                                break
+                    break
+                if any(g[nr, nc] != bg for nr, nc in ext):
+                    break
+                steps += 1
+            if hit_host is not None and steps > 0:
+                best = (dr, dc, steps)
+                break
+        if best is not None:
+            matched_any = True
+            dr, dc, steps = best
+            for s in range(steps):
+                for r, c in p_cells:
+                    out[r + s * dr, c + s * dc] = 0
+            for r, c in p_cells:
+                out[r + steps * dr, c + steps * dc] = pcol
+    return out if matched_any else g
+
+
+def corner_template_stamp(g: np.ndarray) -> np.ndarray:
+    """Infer a corner motif template around a rectangular frame corner and stamp it at every interior corner seed."""
+    H, W = g.shape
+    vals, cnts = np.unique(g, return_counts=True)
+    bg = int(vals[np.argmax(cnts)])
+    cand_cols = [int(c) for c in vals if c != bg]
+    if not cand_cols:
+        return g
+
+    best_fc, best_score = None, -1
+    for c in cand_cols:
+        mask = (g == c)
+        score = 0
+        for r in range(H):
+            run = 0
+            for col in range(W):
+                if mask[r, col]:
+                    run += 1
+                else:
+                    if run >= 3:
+                        score += run
+                    run = 0
+            if run >= 3:
+                score += run
+        for col in range(W):
+            run = 0
+            for r in range(H):
+                if mask[r, col]:
+                    run += 1
+                else:
+                    if run >= 3:
+                        score += run
+                    run = 0
+            if run >= 3:
+                score += run
+        if score > best_score:
+            best_score = score
+            best_fc = c
+    if best_fc is None or best_score <= 0:
+        return g
+    fc = best_fc
+
+    visited = np.zeros((H, W), dtype=bool)
+    comps = []
+    for r in range(H):
+        for c in range(W):
+            if g[r, c] != bg and g[r, c] != fc and not visited[r, c]:
+                col = int(g[r, c])
+                q = collections.deque([(r, c)])
+                visited[r, c] = True
+                cells = []
+                while q:
+                    cr, cc = q.popleft()
+                    cells.append((cr, cc))
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            nr, nc = cr + dr, cc + dc
+                            if 0 <= nr < H and 0 <= nc < W and not visited[nr, nc] and g[nr, nc] == col:
+                                visited[nr, nc] = True
+                                q.append((nr, nc))
+                comps.append((col, cells))
+
+    templates = [(col, cells) for col, cells in comps if len(cells) >= 2]
+    seeds = [(col, cells[0]) for col, cells in comps if len(cells) == 1]
+    if not templates or not seeds:
+        return g
+
+    def is_corner(rc, cc, dr, dc):
+        if not (0 <= rc < H and 0 <= cc < W):
+            return False
+        r_hits = sum(1 for k in range(1, 5) if 0 <= cc + k * dc < W and g[rc, cc + k * dc] == fc)
+        c_hits = sum(1 for k in range(1, 5) if 0 <= rc + k * dr < H and g[rc + k * dr, cc] == fc)
+        return r_hits >= 2 and c_hits >= 2
+
+    rel_set = None
+    seed_offset = None
+    for _, tcells in templates:
+        rs = [r for r, _ in tcells]
+        cs = [c for _, c in tcells]
+        best_c = None
+        for rc in range(max(0, min(rs) - 2), min(H, max(rs) + 3)):
+            for cc in range(max(0, min(cs) - 2), min(W, max(cs) + 3)):
+                for dr in (-1, 1):
+                    for dc in (-1, 1):
+                        if is_corner(rc, cc, dr, dc):
+                            rels = [((r - rc) * dr, (c - cc) * dc) for r, c in tcells]
+                            if all(abs(ir) <= 2 and abs(ic) <= 2 for ir, ic in rels):
+                                interior = [(ir, ic) for ir, ic in rels if ir > 0 and ic > 0 and ir == ic]
+                                if interior:
+                                    best_c = (rels, max(interior))
+                                    break
+                    if best_c:
+                        break
+                if best_c:
+                    break
+            if best_c:
+                break
+        if best_c:
+            rel_set, seed_offset = best_c
+            break
+
+    if rel_set is None or seed_offset is None:
+        return g
+
+    k_r, k_c = seed_offset
+    out = g.copy()
+    for scol, (sr, sc) in seeds:
+        for dr in (-1, 1):
+            for dc in (-1, 1):
+                rc, cc = sr - k_r * dr, sc - k_c * dc
+                if is_corner(rc, cc, dr, dc):
+                    for ir, ic in rel_set:
+                        nr, nc = rc + ir * dr, cc + ic * dc
+                        if 0 <= nr < H and 0 <= nc < W:
+                            out[nr, nc] = scol
+                    break
+            else:
+                continue
+            break
+    return out
+
+
 V36_SKILLS = {
     'diagonal_ray_and_connect': diagonal_ray_and_connect,
     'concave_cavity_eject': concave_cavity_eject,
@@ -973,4 +1399,9 @@ V36_SKILLS = {
     'border_color_intersect_stamp': border_color_intersect_stamp,
     'gravity_waterfall_split': gravity_waterfall_split,
     'fractal_tile_macro_stamp': fractal_tile_macro_stamp,
+    'glyph_turtle_trace': glyph_turtle_trace,
+    'macro_template_stamp': macro_template_stamp,
+    'header_guided_block_stack': header_guided_block_stack,
+    'concave_cavity_absorb': concave_cavity_absorb,
+    'corner_template_stamp': corner_template_stamp,
 }
