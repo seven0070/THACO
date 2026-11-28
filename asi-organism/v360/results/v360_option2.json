@@ -1,6 +1,6 @@
 {
   "subject": "v360_option2_arc_expansion",
-  "elapsed_sec": 94.8,
+  "elapsed_sec": 92.25,
   "n_tasks": 30,
   "rsi_baseline_solved": [
     "16de56c4",
@@ -25,18 +25,22 @@
     "8b9c3697",
     "8e5c0c38",
     "9aaea919",
+    "9bbf930d",
     "b99e7126",
     "cbebaa4b",
+    "da515329",
     "db0c5428",
     "db695cfb"
   ],
   "v36_rules": {
     "136b0064": "glyph_turtle_trace",
     "5961cc34": "door_flood_ray_network",
+    "da515329": "cross_arm_spiral",
     "36a08778": "gravity_waterfall_split",
     "b99e7126": "fractal_tile_macro_stamp",
     "53fb4810": "anchor_stripe_extend",
     "65b59efc": "macro_template_stamp",
+    "9bbf930d": "corridor_marker_trace",
     "291dc1e1": "header_guided_block_stack",
     "221dfab4": "anchor_periodic_wave",
     "3dc255db": "concave_cavity_eject",
@@ -52,8 +56,8 @@
     "8e5c0c38": "object_symmetry_prune",
     "64efde09": "bar_singleton_ray_template"
   },
-  "total_solved": 24,
-  "solve_rate": 0.8,
+  "total_solved": 26,
+  "solve_rate": 0.8667,
   "total_solved_ids": [
     "136b0064",
     "16de56c4",
@@ -75,8 +79,10 @@
     "8b9c3697",
     "8e5c0c38",
     "9aaea919",
+    "9bbf930d",
     "b99e7126",
     "cbebaa4b",
+    "da515329",
     "db0c5428",
     "db695cfb"
   ],
@@ -85,12 +91,12 @@
   "ruflo_gate": {
     "engine": "ruflo@3.80.10",
     "subject": "v360_option2_arc_expansion",
-    "workflowId": "workflow-1795855324953-jtyjhq",
+    "workflowId": "workflow-1795856230418-7ayxz4",
     "status": "completed",
     "stepsCompleted": 3,
     "decision": "eligible_for_human_review",
     "checkpoint_promotion": false,
-    "evidence_id": "f25948b757713b3ed57471208be93233f5af4465ea9069b11391e0320a26eac8",
+    "evidence_id": "e7e3f51398dd44a2fbaed22857cac475fc08f1294cfcc53d83ea9bbd9b8afd0a",
     "state_steps": 3
   }
 }

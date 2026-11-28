@@ -7,7 +7,25 @@
 {"source": "rsi_evolver", "skill_id": "macro_rot180_then_mirror_complete_h", "tasks": ["dream_gen1_mirror_flipv"], "ast_nodes": 65}
 {"source": "rsi_evolver", "skill_id": "macro_crop_nonbg_then_flip_v", "tasks": ["lucid_gen1_d4_0_crop_nonbg_flip_v"], "ast_nodes": 81}
 {"source": "rsi_evolver", "skill_id": "macro_rot90_then_mirror_complete_h", "tasks": ["lucid_gen1_d4_1_mirror_complete_v_rot90"], "ast_nodes": 65}
+{"source": "v360_skills", "skill_id": "glyph_turtle_trace", "tasks": ["136b0064"]}
+{"source": "v360_skills", "skill_id": "anchor_periodic_wave", "tasks": ["221dfab4"]}
+{"source": "v360_skills", "skill_id": "border_color_intersect_stamp", "tasks": ["247ef758"]}
+{"source": "v360_skills", "skill_id": "header_guided_block_stack", "tasks": ["291dc1e1"]}
+{"source": "v360_skills", "skill_id": "gravity_waterfall_split", "tasks": ["36a08778"]}
 {"source": "v360_skills", "skill_id": "concave_cavity_eject", "tasks": ["3dc255db"]}
+{"source": "v360_skills", "skill_id": "corner_template_stamp", "tasks": ["4c416de3"]}
 {"source": "v360_skills", "skill_id": "anchor_stripe_extend", "tasks": ["53fb4810"]}
+{"source": "v360_skills", "skill_id": "door_flood_ray_network", "tasks": ["5961cc34"]}
+{"source": "v360_skills", "skill_id": "bar_singleton_ray_template", "tasks": ["64efde09"]}
+{"source": "v360_skills", "skill_id": "macro_template_stamp", "tasks": ["65b59efc"]}
+{"source": "v360_skills", "skill_id": "sliding_room_signal", "tasks": ["6e453dd6"]}
+{"source": "v360_skills", "skill_id": "energized_cavity_fill", "tasks": ["8b7bacbf"]}
+{"source": "v360_skills", "skill_id": "concave_cavity_absorb", "tasks": ["8b9c3697"]}
 {"source": "v360_skills", "skill_id": "object_symmetry_prune", "tasks": ["8e5c0c38"]}
+{"source": "v360_skills", "skill_id": "cross_column_bar_transform", "tasks": ["9aaea919"]}
+{"source": "v360_skills", "skill_id": "corridor_marker_trace", "tasks": ["9bbf930d"]}
+{"source": "v360_skills", "skill_id": "fractal_tile_macro_stamp", "tasks": ["b99e7126"]}
+{"source": "v360_skills", "skill_id": "connector_graph_assembly", "tasks": ["cbebaa4b"]}
+{"source": "v360_skills", "skill_id": "cross_arm_spiral", "tasks": ["da515329"]}
+{"source": "v360_skills", "skill_id": "hollow_block_explode", "tasks": ["db0c5428"]}
 {"source": "v360_skills", "skill_id": "diagonal_ray_and_connect", "tasks": ["db695cfb"]}

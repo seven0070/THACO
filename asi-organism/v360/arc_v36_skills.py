@@ -228,7 +228,6 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         return g
 
     boxes = []
-    protected = set()
     for k_col, f_col in legend.items():
         if f_col == 0 and bg != 0:
             continue
@@ -238,15 +237,17 @@ def corner_bbox_perimeter_fill(g: np.ndarray) -> np.ndarray:
         rs, cs = [p[0] for p in pts], [p[1] for p in pts]
         r0, r1, c0, c1 = min(rs), max(rs), min(cs), max(cs)
         area = (r1 - r0 + 1) * (c1 - c0 + 1)
-        boxes.append((area, r0, r1, c0, c1, k_col, f_col))
-        if len(pts) < area:
-            protected.update(pts)
+        own_prot = set(pts) if len(pts) < area else set()
+        boxes.append((area, r0, r1, c0, c1, k_col, f_col, own_prot))
 
     boxes.sort(key=lambda b: -b[0])
-    for area, r0, r1, c0, c1, k_col, f_col in boxes:
+    for i, (area, r0, r1, c0, c1, k_col, f_col, own_prot) in enumerate(boxes):
+        prot = set()
+        for j in range(i, len(boxes)):
+            prot.update(boxes[j][7])
         for r in range(r0, r1 + 1):
             for c in range(c0, c1 + 1):
-                if (r, c) not in protected:
+                if (r, c) not in prot:
                     out[r, c] = f_col
     return out
 
@@ -2008,6 +2009,138 @@ def bar_notch_rectangle_stack(g: np.ndarray) -> np.ndarray:
     return np.rot90(out, -rot) if rot else out
 
 
+def corridor_marker_trace(g: np.ndarray) -> np.ndarray:
+    """Trace corridor paths from uniform left-border markers where adjacent rows share the same bar color."""
+    H, W = g.shape
+    if H < 3 or W < 4:
+        return g
+    u0 = np.unique(g[:, 0])
+    u1 = np.unique(g[:, 1])
+    if len(u0) != 1 or len(u1) != 1 or int(u0[0]) == int(u1[0]):
+        return g
+    marker_col = int(u0[0])
+    corr_col = int(u1[0])
+    out = g.copy()
+
+    def row_color(r: int) -> int:
+        for c in range(2, W):
+            if out[r, c] != corr_col:
+                return int(out[r, c])
+        return corr_col
+
+    starts = [r for r in range(1, H - 1, 2) if out[r, 0] == marker_col and row_color(r - 1) == row_color(r + 1)]
+    if not starts:
+        return g
+
+    for sr in starts:
+        out[sr, 0] = corr_col
+        r, c = sr, 1
+        dr, dc = 0, 1
+        visited = {(sr, 0), (sr, 1)}
+        while True:
+            nr, nc = r + dr, c + dc
+            if not (0 <= nr < H and 0 <= nc < W):
+                break
+            if out[nr, nc] == corr_col and (nr, nc) not in visited:
+                r, c = nr, nc
+                visited.add((r, c))
+            else:
+                cands = []
+                for ndr, ndc in [(-1, 0), (1, 0), (0, 1), (0, -1)]:
+                    tr, tc = r + ndr, c + ndc
+                    if 0 <= tr < H and 0 <= tc < W and out[tr, tc] == corr_col and (tr, tc) not in visited:
+                        cands.append((ndr, ndc))
+                if len(cands) == 1 and (cands[0] != (0, -1) or not np.all(out[r, 1:c + 1] == corr_col)):
+                    dr, dc = cands[0]
+                    r, c = r + dr, c + dc
+                    visited.add((r, c))
+                else:
+                    break
+        out[r, c] = marker_col
+    return out
+
+
+def cross_arm_spiral(g: np.ndarray) -> np.ndarray:
+    """Expand a hollow-center symmetric plus shape into four 4-fold rotationally symmetric spirals."""
+    H, W = g.shape
+    bg = int(np.bincount(g.ravel()).argmax())
+    nz = np.argwhere(g != bg)
+    if len(nz) < 4:
+        return g
+    cols = np.unique(g[g != bg])
+    if len(cols) != 1:
+        return g
+    color = int(cols[0])
+    cr = cc = -1
+    for r in range(1, H - 1):
+        for c in range(1, W - 1):
+            if (g[r, c] == bg and g[r - 1, c] == color and g[r + 1, c] == color
+                    and g[r, c - 1] == color and g[r, c + 1] == color):
+                cr, cc = r, c
+                break
+        if cr != -1:
+            break
+    if cr == -1:
+        return g
+    arm_len = 0
+    while cr - arm_len - 1 >= 0 and g[cr - arm_len - 1, cc] == color:
+        arm_len += 1
+    if len(nz) != 4 * arm_len:
+        return g
+
+    k = max(2, arm_len)
+    out = np.full_like(g, bg)
+    pts = []
+
+    def add_seg(r0: int, c0: int, r1: int, c1: int) -> None:
+        dr = 0 if r1 == r0 else (1 if r1 > r0 else -1)
+        dc = 0 if c1 == c0 else (1 if c1 > c0 else -1)
+        r, c = r0, c0
+        pts.append((r, c))
+        while (r, c) != (r1, c1):
+            r += dr
+            c += dc
+            pts.append((r, c))
+
+    add_seg(-1, 0, -arm_len, 0)
+    if arm_len == 1:
+        add_seg(-1, 0, -2, 0)
+        add_seg(-2, 0, -2, 2)
+    else:
+        add_seg(-arm_len, 0, -arm_len, 2)
+        add_seg(-arm_len, 2, -2, 2)
+
+    dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+    r, c = -2, 2
+    d = 2
+    di = 0
+    limit = max(H, W) + k + 5
+    while d <= limit:
+        dr, dc = dirs[di % 4]
+        nr, nc = r + dr * k, c + dc * k
+        add_seg(r, c, nr, nc)
+        r, c = nr, nc
+        di += 1
+        dr2, dc2 = dirs[di % 4]
+        nr, nc = r + dr2 * (2 * d + 2), c + dc2 * (2 * d + 2)
+        add_seg(r, c, nr, nc)
+        r, c = nr, nc
+        if k > 2:
+            di2 = (di + 1) % 4
+            dr3, dc3 = dirs[di2]
+            nr, nc = r + dr3 * (k - 2), c + dc3 * (k - 2)
+            add_seg(r, c, nr, nc)
+            r, c = nr, nc
+        d += 2
+
+    for pr, pc in pts:
+        for rr, rc in [(pr, pc), (pc, -pr), (-pr, -pc), (-pc, pr)]:
+            gr, gc = cr + rr, cc + rc
+            if 0 <= gr < H and 0 <= gc < W:
+                out[gr, gc] = color
+    return out
+
+
 V36_SKILLS = {
     'diagonal_ray_and_connect': diagonal_ray_and_connect,
     'concave_cavity_eject': concave_cavity_eject,
@@ -2034,4 +2167,6 @@ V36_SKILLS = {
     'anchor_periodic_wave': anchor_periodic_wave,
     'connector_graph_assembly': connector_graph_assembly,
     'bar_notch_rectangle_stack': bar_notch_rectangle_stack,
+    'corridor_marker_trace': corridor_marker_trace,
+    'cross_arm_spiral': cross_arm_spiral,
 }
