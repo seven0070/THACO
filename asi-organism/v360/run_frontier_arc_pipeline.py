@@ -56,8 +56,11 @@ def _start_mock_frontier():
 def main():
     ap = argparse.ArgumentParser(description='THACO v36.0 Frontier + RSI + v300/v310 Distillation Pipeline')
     ap.add_argument('--frontier-endpoint', default=None, help='OpenAI-compatible Frontier API endpoint')
+    ap.add_argument('--frontier-model', default=os.environ.get('THACO_FRONTIER_MODEL'), help='Frontier model ID (overrides THACO_FRONTIER_MODEL)')
+    ap.add_argument('--frontier-api-key', default=None, help='Frontier API key (or set THACO_FRONTIER_API_KEY / NVIDIA_API_KEY)')
     ap.add_argument('--frontier-cache', default=str(P / 'results/frontier_cache.json'))
     ap.add_argument('--mock-frontier', action='store_true', help='Use local mock Frontier endpoint for offline verification')
+    ap.add_argument('--limit', type=int, default=30, help='Max ARC tasks to evaluate in thaco_rsi_evolver.py')
     ap.add_argument('--generations', type=int, default=2)
     ap.add_argument('--decree-level', type=int, default=4)
     args = ap.parse_args()
@@ -65,12 +68,19 @@ def main():
     t0 = time.monotonic()
     srv = None
     endpoint = args.frontier_endpoint
+    frontier_model = args.frontier_model
     if args.mock_frontier and not endpoint:
         srv, endpoint = _start_mock_frontier()
+        if not frontier_model:
+            frontier_model = 'mock-frontier'
 
     try:
         env = os.environ.copy()
         env['PATH'] = f"{pathlib.Path(sys.executable).parent}:{env.get('PATH', '')}"
+        if args.frontier_api_key:
+            env['THACO_FRONTIER_API_KEY'] = args.frontier_api_key
+        if frontier_model:
+            env['THACO_FRONTIER_MODEL'] = frontier_model
 
         with tempfile.TemporaryDirectory(prefix='thaco-v36-pipe-') as td:
             td_p = pathlib.Path(td)
@@ -79,6 +89,7 @@ def main():
                 '--goal', 'ARC-AGI-2 compositional grid reasoning',
                 '--decree-level', str(args.decree_level),
                 '--generations', str(args.generations),
+                '--limit', str(args.limit),
                 '--arc-dir', str(V24 / 'data/arc'),
                 '--db', str(td_p / 'rsi.sqlite'),
                 '--state', str(td_p / 'rsi.json'),
@@ -92,6 +103,8 @@ def main():
             ]
             if endpoint:
                 cmd.extend(['--frontier-endpoint', endpoint])
+            if frontier_model:
+                cmd.extend(['--frontier-model', frontier_model])
 
             rsi_proc = subprocess.run(cmd, cwd=str(RSI_DIR), env=env, capture_output=True, text=True, check=True)
             rsi_res = json.loads(rsi_proc.stdout)
@@ -146,6 +159,7 @@ def main():
                 'elapsed_sec': round(time.monotonic() - t0, 2),
                 'tcb_sha256': rsi_res['tcb_sha256'],
                 'frontier_endpoint_configured': bool(endpoint),
+                'frontier_model': frontier_model,
                 'arc_total_solved': len(union_solved),
                 'arc_total_tasks': len(manifest['tasks']),
                 'arc_solved_ids': union_solved,
