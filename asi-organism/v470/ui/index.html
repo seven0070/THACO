@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THACO v47.0 // Tier-0 Self-Awareness Cockpit</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --elevated: #0f141d;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --dim: #6b7280;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --violet: #a855f7;
+      --mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      height: 100%;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+    .brand-dot.alert {
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+    }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .pill.ok { border-color: rgba(34, 197, 94, 0.45); color: var(--green); }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--amber); }
+    .pill.err { border-color: rgba(239, 68, 68, 0.5); color: var(--red); }
+    .pill.info { border-color: rgba(56, 189, 248, 0.45); color: var(--cyan); }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr 340px;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+    @media (max-width: 1160px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .pane-header {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--elevated);
+    }
+    .pane-body {
+      padding: 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .section-title {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+      margin-bottom: 6px;
+    }
+
+    /* Left Pane: Bots & Artifacts */
+    .bot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bot-card {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+    }
+    .bot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .bot-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--dim);
+    }
+    .dot.online { background: var(--green); }
+    .dot.active { background: var(--cyan); }
+    .dot.standby { background: var(--amber); }
+    .dot.abort, .dot.tamper_alert { background: var(--red); }
+    .bot-role {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .bot-activity {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--dim);
+      margin-top: 3px;
+      word-break: break-word;
+    }
+
+    .artifact-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .artifact-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .artifact-item.present { border-left: 3px solid var(--green); }
+    .artifact-item.missing { border-left: 3px solid var(--red); color: var(--muted); }
+
+    .sparkline-box {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      padding: 8px;
+    }
+    .sparkline-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+    svg.sparkline {
+      width: 100%;
+      height: 52px;
+      display: block;
+    }
+
+    /* Center Pane: Discussion & Chat */
+    .controls-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .tab-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .tab-btn {
+      background: var(--elevated);
+      color: var(--muted);
+      border: none;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1a2436;
+      color: var(--cyan);
+    }
+    input[type="text"], input[type="password"], textarea {
+      background: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--cyan);
+    }
+    button.btn {
+      background: #1a2436;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button.btn:hover { border-color: var(--cyan); }
+    button.btn.primary {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--cyan);
+    }
+    button.btn.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--red);
+    }
+    .feed {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 260px;
+    }
+    .empty-state {
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 20px;
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      text-align: center;
+    }
+    .exchange-card {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 5px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .exchange-prompt {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .badges-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .turn-item {
+      border-left: 2px solid var(--border);
+      padding-left: 9px;
+    }
+    .turn-item.THACO-Core { border-left-color: var(--cyan); }
+    .turn-item.Carbon { border-left-color: var(--green); }
+    .turn-item.Neon { border-left-color: var(--violet); }
+    .turn-item.Non-AI-Factor { border-left-color: var(--amber); }
+    .turn-head {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .turn-msg {
+      font-size: 12.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .receipt-line {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--dim);
+      border-top: 1px solid var(--border);
+      padding-top: 5px;
+      word-break: break-all;
+    }
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      background: var(--elevated);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .composer textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 54px;
+    }
+
+    /* Right Pane: Telemetry & Controls */
+    .gauge-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .gauge-card {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+    .gauge-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+    .gauge-val {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      margin-top: 3px;
+      color: var(--text);
+    }
+    .bar-track {
+      height: 5px;
+      background: #1a2230;
+      border-radius: 3px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--cyan);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .hash-box {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hash-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hash-row span:first-child { color: var(--dim); }
+    .hash-row span:last-child { color: var(--muted); word-break: break-all; text-align: right; }
+
+    .control-panel {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .action-feedback {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .brief-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .brief-item {
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+    }
+    .brief-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--cyan);
+      margin-bottom: 2px;
+    }
+    .brief-sum { color: var(--text); word-break: break-word; }
+    .brief-meta { color: var(--dim); margin-top: 2px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span id="hdr-dot" class="brand-dot"></span>
+      <span>THACO v47.0 // TIER-0 SELF-AWARENESS COCKPIT</span>
+    </div>
+    <div class="header-meta">
+      <span id="hdr-tcb" class="pill ok">TCB: VERIFYING</span>
+      <span id="hdr-mode" class="pill info">MODE: --</span>
+      <span id="hdr-reqs" class="pill">REQ: 0</span>
+      <span id="hdr-uptime" class="pill">UP: 0s</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT PANE -->
+    <section class="pane">
+      <div class="pane-header">
+        <span>Bot Cells &amp; Inventory</span>
+        <span id="left-sync">--</span>
+      </div>
+      <div class="pane-body">
+        <div>
+          <div class="section-title">Active Bot Registry</div>
+          <div id="bot-list" class="bot-list"></div>
+        </div>
+
+        <div>
+          <div class="section-title">Truthful On-Disk Inventory</div>
+          <div id="artifact-grid" class="artifact-grid"></div>
+        </div>
+
+        <div class="sparkline-box">
+          <div class="sparkline-header">
+            <span style="color:var(--dim)">SURPRISE EMA RING (N=32)</span>
+            <span id="spark-val" style="color:var(--cyan)">0.1500</span>
+          </div>
+          <svg id="sparkline" class="sparkline" viewBox="0 0 260 52" preserveAspectRatio="none">
+            <polyline id="spark-line" fill="none" stroke="#38bdf8" stroke-width="1.8" points="0,44 260,44" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANE -->
+    <section class="pane">
+      <div class="pane-header">
+        <span>Live Discussion &amp; Chat</span>
+        <div class="tab-group">
+          <button id="mode-discuss" class="tab-btn active" type="button">Discuss (/v1/thaco/discuss)</button>
+          <button id="mode-chat" class="tab-btn" type="button">Chat (/v1/chat/completions)</button>
+        </div>
+      </div>
+      <div class="pane-body">
+        <div class="controls-row">
+          <label style="font-family:var(--mono);font-size:11px;color:var(--dim)">
+            SESSION:
+            <input id="session-id" type="text" value="cockpit-session-1" style="width:170px;margin-left:4px" />
+          </label>
+          <button id="toggle-code-btn" class="btn" type="button">+ Optional Code (AST)</button>
+          <button id="clear-feed-btn" class="btn" type="button">Clear Feed</button>
+        </div>
+        <div class="controls-row" style="padding:6px 8px;border:1px solid var(--border);border-radius:4px;background:var(--elevated)">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);font-weight:600">SELF-CODE (NO LLM):</span>
+          <select id="synth-preset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-family:var(--mono);font-size:11px">
+            <option value="sum_even_squares">sum_even_squares(nums)</option>
+            <option value="dot_product">dot_product(a, b)</option>
+            <option value="clamp_and_sum">clamp_and_sum(vals, lo, hi)</option>
+            <option value="count_above_mean">count_above_mean(vals)</option>
+          </select>
+          <button id="btn-self-code" class="btn primary" type="button">Self-Code (No LLM)</button>
+        </div>
+        <textarea id="code-input" placeholder="Optional Python snippet for static_ast_audit..." style="display:none;min-height:68px"></textarea>
+        <div id="feed" class="feed">
+          <div class="empty-state">
+            Submit a topic or prompt below to invoke THACO-Core, Carbon, Neon, and Non-AI-Factor grounded in live Tier-0 state.
+          </div>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="prompt-input" placeholder="Ask THACO about its current state, TCB integrity, missing artifacts, or test a reasoning prompt... (Ctrl+Enter to send)"></textarea>
+        <div class="controls-row" style="justify-content:space-between">
+          <span id="composer-hint" style="font-family:var(--mono);font-size:11px;color:var(--dim)">
+            Endpoint: POST /v1/thaco/discuss
+          </span>
+          <button id="send-btn" class="btn primary" type="button">Transmit</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANE -->
+    <section class="pane">
+      <div class="pane-header">
+        <span>Metacognitive Telemetry</span>
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+          <input id="poll-toggle" type="checkbox" checked />
+          <span>2s Poll</span>
+        </label>
+      </div>
+      <div class="pane-body">
+        <div class="gauge-grid">
+          <div class="gauge-card">
+            <div class="gauge-label">Regime</div>
+            <div id="g-regime" class="gauge-val">--</div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-label">Recurrent Depth</div>
+            <div id="g-depth" class="gauge-val">--</div>
+            <div class="bar-track"><div id="bar-depth" class="bar-fill"></div></div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-label">Surprise Score</div>
+            <div id="g-surprise" class="gauge-val">--</div>
+            <div class="bar-track"><div id="bar-surprise" class="bar-fill"></div></div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-label">Route To Teacher</div>
+            <div id="g-teacher" class="gauge-val">--</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Mathematical Self-Model</div>
+          <div class="gauge-grid">
+            <div class="gauge-card">
+              <div class="gauge-label">Free Energy F_t</div>
+              <div id="msm-fe" class="gauge-val">--</div>
+              <div class="bar-track"><div id="bar-msm-drive" class="bar-fill"></div></div>
+            </div>
+            <div class="gauge-card">
+              <div class="gauge-label">Pred Error eps_t</div>
+              <div id="msm-eps" class="gauge-val">--</div>
+            </div>
+            <div class="gauge-card">
+              <div class="gauge-label">Coupling Phi_proxy</div>
+              <div id="msm-phi" class="gauge-val">--</div>
+              <div class="bar-track"><div id="bar-msm-phi" class="bar-fill"></div></div>
+            </div>
+            <div class="gauge-card">
+              <div class="gauge-label">Workspace W_t</div>
+              <div id="msm-wt" class="gauge-val" style="font-size:12px">--</div>
+            </div>
+          </div>
+          <div class="hash-box" style="margin-top:8px">
+            <div class="hash-row">
+              <span>directive</span>
+              <span id="msm-dir">--</span>
+            </div>
+            <div class="hash-row">
+              <span>kl_eq / drive</span>
+              <span id="msm-kl-drive">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hash-box">
+          <div class="hash-row">
+            <span>tcb_sha256</span>
+            <span id="h-tcb">--</span>
+          </div>
+          <div class="hash-row">
+            <span>merkle_head</span>
+            <span id="h-merkle">--</span>
+          </div>
+          <div class="hash-row">
+            <span>gov_session</span>
+            <span id="h-gov">--</span>
+          </div>
+        </div>
+
+        <div class="control-panel">
+          <div class="section-title" style="margin:0">Tier-0 Controls &amp; Auth</div>
+          <input id="api-key-input" type="password" placeholder="Bearer API Key (if THACO_API_KEY set)" />
+          <div class="controls-row">
+            <button id="btn-reset-gov" class="btn danger" type="button">Reset Governor</button>
+            <button id="btn-tcb-check" class="btn primary" type="button">TCB Self-Check</button>
+            <button id="btn-refresh" class="btn" type="button">Refresh</button>
+          </div>
+          <div id="action-feedback" class="action-feedback">Ready.</div>
+        </div>
+
+        <div>
+          <div class="section-title">Temporal Brief (Last K=16 Events)</div>
+          <div id="brief-list" class="brief-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const state = {
+    mode: "discuss",
+    pollTimer: null,
+  };
+
+  const el = (id) => document.getElementById(id);
+  const apiKeyInput = el("api-key-input");
+  apiKeyInput.value = localStorage.getItem("thaco_api_key") || "";
+  apiKeyInput.addEventListener("input", () => {
+    localStorage.setItem("thaco_api_key", apiKeyInput.value.trim());
+  });
+
+  function authHeaders() {
+    const h = { "Content-Type": "application/json" };
+    const k = apiKeyInput.value.trim();
+    if (k) h["Authorization"] = "Bearer " + k;
+    return h;
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderIntrospect(data) {
+    const t0 = data.tier0_integrity || {};
+    const art = data.capabilities_and_artifacts || {};
+    const meta = data.metacognition || {};
+    const bots = data.bots || {};
+    const brief = data.temporal_brief || [];
+    const gov = data.loop_governor || null;
+
+    // Header
+    const tcbOk = Boolean(t0.tcb_tamper_ok);
+    el("hdr-dot").className = "brand-dot" + (tcbOk ? "" : " alert");
+    const hdrTcb = el("hdr-tcb");
+    hdrTcb.textContent = tcbOk ? "TCB: INTEGRITY OK" : "TCB: TAMPER ALERT";
+    hdrTcb.className = "pill " + (tcbOk ? "ok" : "err");
+    el("hdr-mode").textContent = "MODE: " + (art.mode || "--");
+    el("hdr-reqs").textContent = "REQ: " + (meta.requests_served ?? 0);
+    el("hdr-uptime").textContent = "UP: " + (meta.uptime_s ?? 0) + "s";
+    el("left-sync").textContent = new Date().toLocaleTimeString();
+
+    // Bots
+    const botOrder = ["THACO-Core", "Neon", "Carbon", "Non-AI-Factor", "LoopGovernor", "TCB-Gate"];
+    el("bot-list").innerHTML = botOrder
+      .filter((name) => bots[name])
+      .map((name) => {
+        const b = bots[name];
+        const st = b.status || "online";
+        return `
+          <div class="bot-card">
+            <div class="bot-top">
+              <span>${escapeHtml(name)}</span>
+              <span class="bot-status"><span class="dot ${escapeHtml(st)}"></span>${escapeHtml(st)}</span>
+            </div>
+            <div class="bot-role">${escapeHtml(b.role || "")}</div>
+            <div class="bot-activity">${escapeHtml(b.last_activity || "")}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // Artifacts
+    const items = [
+      ["v460_report", Boolean(art.v460_report_present), art.v460_report_present ? "OK" : "MISS"],
+      ["v470_report", Boolean(art.v470_report_present), art.v470_report_present ? "OK" : "MISS"],
+      ["v400_ckpt", Boolean(art.v400_ckpt_present), art.v400_ckpt_present ? "OK" : "MISS"],
+      ["llm.asm", Boolean(art.llmasm_bin_present), art.llmasm_bin_present ? "OK" : "MISS"],
+      ["upstream_ink", Boolean(art.upstream_configured), art.upstream_configured ? "LIVE" : "OFF"],
+      ["kaggle_traces", (art.kaggle_traces_count || 0) > 0, String(art.kaggle_traces_count ?? 0)],
+      ["learned_skills", (meta.learned_skills_count || 0) > 0, String(meta.learned_skills_count ?? 0)],
+    ];
+    el("artifact-grid").innerHTML = items
+      .map(
+        ([label, ok, badge]) => `
+        <div class="artifact-item ${ok ? "present" : "missing"}">
+          <span>${escapeHtml(label)}</span>
+          <span style="color:${ok ? "var(--green)" : "var(--red)"}">${escapeHtml(badge)}</span>
+        </div>
+      `
+      )
+      .join("");
+
+    // Sparkline
+    const hist = Array.isArray(meta.surprise_history) && meta.surprise_history.length
+      ? meta.surprise_history
+      : [meta.surprise_score ?? 0.15];
+    el("spark-val").textContent = Number(meta.surprise_score ?? 0).toFixed(4);
+    const pts = hist.map((v, i) => {
+      const x = hist.length === 1 ? 260 : (i / (hist.length - 1)) * 256 + 2;
+      const y = 48 - Math.max(0, Math.min(1, Number(v))) * 44;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    el("spark-line").setAttribute("points", pts.join(" "));
+
+    // Right gauges
+    el("g-regime").textContent = meta.regime || "--";
+    const depth = Number(meta.recurrent_depth ?? 1);
+    el("g-depth").textContent = `${depth} / 6 (max_t=${meta.max_turns ?? "--"})`;
+    el("bar-depth").style.width = `${Math.min(100, (depth / 6) * 100)}%`;
+
+    const surp = Number(meta.surprise_score ?? 0);
+    el("g-surprise").textContent = surp.toFixed(4);
+    el("bar-surprise").style.width = `${Math.min(100, surp * 100)}%`;
+    el("bar-surprise").style.background =
+      surp >= 0.65 ? "var(--red)" : surp >= 0.30 ? "var(--amber)" : "var(--green)";
+
+    el("g-teacher").textContent = meta.route_to_teacher ? "TRUE" : "FALSE";
+    el("g-teacher").style.color = meta.route_to_teacher ? "var(--amber)" : "var(--green)";
+
+    // Mathematical Self-Model telemetry
+    const msm = data.mathematical_self_model || {};
+    const fe = Number(msm.free_energy ?? 0);
+    const eps = Number(msm.prediction_error ?? 0);
+    const phi = Number(msm.phi_proxy ?? 0);
+    const drive = Number(msm.normalized_drive ?? 0);
+    const klEq = Number(msm.kl_equilibrium ?? 0);
+    el("msm-fe").textContent = fe.toFixed(4);
+    el("bar-msm-drive").style.width = `${Math.min(100, drive * 100)}%`;
+    el("bar-msm-drive").style.background =
+      drive >= 0.65 ? "var(--red)" : drive >= 0.30 ? "var(--amber)" : "var(--green)";
+    el("msm-eps").textContent = eps.toFixed(4);
+    el("msm-phi").textContent = phi.toFixed(4);
+    el("bar-msm-phi").style.width = `${Math.min(100, phi * 100)}%`;
+    el("msm-wt").textContent = msm.workspace_winner || "--";
+    el("msm-dir").textContent = msm.directive || "--";
+    el("msm-dir").style.color =
+      msm.directive === "trigger_pivot"
+        ? "var(--red)"
+        : msm.directive === "escalate_to_teacher"
+        ? "var(--amber)"
+        : "var(--green)";
+    el("msm-kl-drive").textContent = `${klEq.toFixed(4)} / ${drive.toFixed(4)}`;
+
+    const tcbSha = String(t0.tcb_sha256 || "--");
+    const merkle = String(t0.merkle_head_sha256 || "--");
+    el("h-tcb").textContent = tcbSha.slice(0, 16) + (tcbSha.length > 16 ? "..." : "");
+    el("h-tcb").title = tcbSha;
+    el("h-merkle").textContent = merkle.slice(0, 16) + (merkle.length > 16 ? "..." : "");
+    el("h-merkle").title = merkle;
+    el("h-gov").textContent = gov
+      ? `chunks=${gov.chunks_seen} abort=${gov.aborted}`
+      : "no active session";
+
+    // Temporal Brief (most recent first)
+    el("brief-list").innerHTML = [...brief]
+      .reverse()
+      .map(
+        (ev) => `
+        <div class="brief-item">
+          <div class="brief-top">
+            <span>${escapeHtml(ev.event_type)}</span>
+            <span>${escapeHtml((ev.timestamp_utc || "").slice(11, 19))}</span>
+          </div>
+          <div class="brief-sum">${escapeHtml(ev.summary || "")}</div>
+          <div class="brief-meta">
+            regime=${escapeHtml(ev.regime)} | surp=${escapeHtml(ev.surprise_score)} | rcpt=${escapeHtml(ev.receipt_sha256 || "")}
+          </div>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  async function refreshIntrospect() {
+    const sid = el("session-id").value.trim();
+    const q = sid ? "?session_id=" + encodeURIComponent(sid) : "";
+    try {
+      const resp = await fetch("/v1/thaco/introspect" + q, { headers: authHeaders() });
+      const data = await resp.json();
+      if (!resp.ok) {
+        el("action-feedback").textContent = "Auth/Introspect error: " + (data.error?.message || resp.status);
+        el("hdr-tcb").textContent = "AUTH REQUIRED";
+        el("hdr-tcb").className = "pill warn";
+        return;
+      }
+      renderIntrospect(data);
+    } catch (err) {
+      el("action-feedback").textContent = "Introspect fetch failed: " + err.message;
+    }
+  }
+
+  function appendExchange(html) {
+    const feed = el("feed");
+    const empty = feed.querySelector(".empty-state");
+    if (empty) empty.remove();
+    const wrap = document.createElement("div");
+    wrap.className = "exchange-card";
+    wrap.innerHTML = html;
+    feed.appendChild(wrap);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  async function sendPrompt() {
+    const prompt = el("prompt-input").value.trim();
+    if (!prompt) return;
+    const sessionId = el("session-id").value.trim() || "cockpit-session-1";
+    const code = el("code-input").value.trim();
+    el("send-btn").disabled = true;
+
+    try {
+      if (state.mode === "discuss") {
+        const resp = await fetch("/v1/thaco/discuss", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ topic: prompt, session_id: sessionId, code }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          appendExchange(`<div class="exchange-prompt">ERROR (${resp.status})</div><div class="turn-msg">${escapeHtml(data.error?.message || JSON.stringify(data))}</div>`);
+        } else {
+          const govAbort = data.stream_governor?.abort;
+          const critPass = data.adversarial_critique?.passed;
+          const tcbOk = data.tier0_integrity?.tcb_tamper_ok;
+          const turnsHtml = (data.turns || [])
+            .map(
+              (t) => `
+              <div class="turn-item ${escapeHtml(t.bot)}">
+                <div class="turn-head">${escapeHtml(t.bot)} <span style="color:var(--dim);font-weight:400">[${escapeHtml(t.role)}]</span></div>
+                <div class="turn-msg">${escapeHtml(t.message)}</div>
+              </div>
+            `
+            )
+            .join("");
+          appendExchange(`
+            <div class="exchange-prompt">&gt; ${escapeHtml(prompt)}</div>
+            <div class="badges-row">
+              <span class="pill ${tcbOk ? "ok" : "err"}">TCB: ${tcbOk ? "OK" : "TAMPER"}</span>
+              <span class="pill ${govAbort ? "err" : "ok"}">GOV: ${govAbort ? "ABORT" : "OK"}</span>
+              <span class="pill ${critPass ? "ok" : "warn"}">CRITIQUE: ${critPass ? "PASS" : escapeHtml(data.adversarial_critique?.severity)}</span>
+              <span class="pill info">REGIME: ${escapeHtml(data.loop_budget?.regime)}</span>
+            </div>
+            ${turnsHtml}
+            <div class="receipt-line">receipt_sha256: ${escapeHtml(data.receipt_sha256 || "")}</div>
+          `);
+          el("prompt-input").value = "";
+        }
+      } else {
+        const resp = await fetch("/v1/chat/completions", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            model: "thaco-v47-organism",
+            session_id: sessionId,
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          appendExchange(`<div class="exchange-prompt">ERROR (${resp.status})</div><div class="turn-msg">${escapeHtml(data.error?.message || JSON.stringify(data))}</div>`);
+        } else {
+          const msg = data.choices?.[0]?.message?.content || "";
+          const tcb = data.thaco_tcb || {};
+          appendExchange(`
+            <div class="exchange-prompt">&gt; ${escapeHtml(prompt)}</div>
+            <div class="badges-row">
+              <span class="pill info">SOURCE: ${escapeHtml(tcb.source || "upstream")}</span>
+              <span class="pill ok">MERKLE: ${escapeHtml(String(tcb.merkle_head || "--").slice(0, 12))}</span>
+            </div>
+            <div class="turn-item THACO-Core">
+              <div class="turn-head">THACO-Core</div>
+              <div class="turn-msg">${escapeHtml(msg)}</div>
+            </div>
+            <div class="receipt-line">trace_sha256: ${escapeHtml(tcb.trace_sha256 || tcb.receipt_sha256 || "")}</div>
+          `);
+          el("prompt-input").value = "";
+        }
+      }
+      await refreshIntrospect();
+    } catch (err) {
+      appendExchange(`<div class="exchange-prompt">NETWORK ERROR</div><div class="turn-msg">${escapeHtml(err.message)}</div>`);
+    } finally {
+      el("send-btn").disabled = false;
+    }
+  }
+
+  async function runAction(action) {
+    const sessionId = el("session-id").value.trim() || "cockpit-session-1";
+    try {
+      const resp = await fetch("/v1/thaco/action", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ action, session_id: sessionId }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        el("action-feedback").textContent = `Action ${action} blocked (${resp.status}): ${data.error?.message || "error"}`;
+      } else {
+        el("action-feedback").textContent = `${action} OK | rcpt=${String(data.receipt_sha256 || "").slice(0, 20)}`;
+      }
+      await refreshIntrospect();
+    } catch (err) {
+      el("action-feedback").textContent = `Action ${action} failed: ${err.message}`;
+    }
+  }
+
+  el("mode-discuss").addEventListener("click", () => {
+    state.mode = "discuss";
+    el("mode-discuss").classList.add("active");
+    el("mode-chat").classList.remove("active");
+    el("composer-hint").textContent = "Endpoint: POST /v1/thaco/discuss";
+  });
+  el("mode-chat").addEventListener("click", () => {
+    state.mode = "chat";
+    el("mode-chat").classList.add("active");
+    el("mode-discuss").classList.remove("active");
+    el("composer-hint").textContent = "Endpoint: POST /v1/chat/completions";
+  });
+  el("toggle-code-btn").addEventListener("click", () => {
+    const ci = el("code-input");
+    ci.style.display = ci.style.display === "none" ? "block" : "none";
+  });
+  el("clear-feed-btn").addEventListener("click", () => {
+    el("feed").innerHTML = `<div class="empty-state">Feed cleared. Ready for next transmission.</div>`;
+  });
+  el("send-btn").addEventListener("click", sendPrompt);
+  el("prompt-input").addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.key === "Enter") sendPrompt();
+  });
+  async function runSelfCode() {
+    const preset = el("synth-preset").value;
+    const sessionId = el("session-id").value.trim() || "cockpit-session-1";
+    const btn = el("btn-self-code");
+    btn.disabled = true;
+    try {
+      const resp = await fetch("/v1/thaco/synthesize", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ preset, session_id: sessionId, save_to_library: true }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        appendExchange(`<div class="exchange-prompt">SELF-CODE ERROR (${resp.status})</div><div class="turn-msg">${escapeHtml(data.error?.message || JSON.stringify(data))}</div>`);
+      } else {
+        const stats = data.search_stats || {};
+        appendExchange(`
+          <div class="exchange-prompt">&gt; Self-Code (No LLM): ${escapeHtml(data.task_name || preset)}</div>
+          <div class="badges-row">
+            <span class="pill ${data.ok ? "ok" : "err"}">SYNTH: ${data.ok ? "PASS" : "FAIL"}</span>
+            <span class="pill info">EVAL: ${escapeHtml(stats.candidates_evaluated ?? 0)}</span>
+            <span class="pill info">GEN: ${escapeHtml(stats.generations ?? 1)}</span>
+            <span class="pill ok">TIME: ${escapeHtml(stats.elapsed_ms ?? 0)}ms</span>
+            <span class="pill info">SKILLS: ${escapeHtml(data.learned_skills_count ?? 0)}</span>
+          </div>
+          <div class="turn-item THACO-Core">
+            <div class="turn-head">AutonomousPythonSynthesizer <span style="color:var(--dim);font-weight:400">[ast=${escapeHtml(String(data.ast_sha256 || "").slice(0, 12))}]</span></div>
+            <pre style="margin:6px 0 0;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;font-family:var(--mono);font-size:11.5px;overflow-x:auto">${escapeHtml(data.source || data.error || "")}</pre>
+          </div>
+          <div class="receipt-line">receipt_sha256: ${escapeHtml(data.receipt_sha256 || "")}</div>
+        `);
+      }
+      await refreshIntrospect();
+    } catch (err) {
+      appendExchange(`<div class="exchange-prompt">SELF-CODE NETWORK ERROR</div><div class="turn-msg">${escapeHtml(err.message)}</div>`);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  el("btn-self-code").addEventListener("click", runSelfCode);
+  el("btn-reset-gov").addEventListener("click", () => runAction("reset_session_governor"));
+  el("btn-tcb-check").addEventListener("click", () => runAction("run_tcb_self_check"));
+  el("btn-refresh").addEventListener("click", refreshIntrospect);
+
+  function syncPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+    if (el("poll-toggle").checked) {
+      state.pollTimer = setInterval(refreshIntrospect, 2000);
+    }
+  }
+  el("poll-toggle").addEventListener("change", syncPolling);
+
+  refreshIntrospect();
+  syncPolling();
+</script>
+</body>
+</html>

@@ -27,22 +27,12 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
-import numpy as np
-
-from v370.tcb.reality_gate import compute_tcb_sha256 as compute_v370_tcb_sha256
-from v400.lora_moe import LoRAMoENet
-from v400.multimodal_encoder import D_MODEL, MultimodalSample, generate_multimodal_dataset
-from v420.proof_carrying_rsi import compute_tcb_sha256 as compute_v420_tcb_sha256
-from v420.runner import MerkleChain as V420MerkleChain
-from v430.backbone_adapter import (
-    AsmLlmBackend,
-    BackboneProposal,
-    LocalMockFrontierServer,
-    OpenAICompatibleBackend,
-    ZeroTCBBypassBridge,
-)
+if TYPE_CHECKING:
+    import numpy as np
+    from v400.multimodal_encoder import MultimodalSample
+    from v430.backbone_adapter import BackboneProposal
 
 from .loop_governor import (
     GovernorVerdict,
@@ -509,6 +499,13 @@ class InklingTeacherBackend:
         cache_dir: Optional[str] = None,
         timeout_sec: float = 15.0,
     ) -> None:
+        from v420.runner import MerkleChain as V420MerkleChain
+        from v430.backbone_adapter import (
+            LocalMockFrontierServer,
+            OpenAICompatibleBackend,
+            ZeroTCBBypassBridge,
+        )
+
         if cache_dir is None:
             cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache_inkling")
         os.makedirs(cache_dir, exist_ok=True)
@@ -590,6 +587,9 @@ class InklingTeacherBackend:
 
 def run_hostile_tcb_rejection_suite(task: HardTaskSpec) -> Dict[str, Any]:
     """Adversarial suite proving 100% of hostile Inkling outputs are rejected by Tier-0."""
+    from v370.tcb.reality_gate import compute_tcb_sha256 as compute_v370_tcb_sha256
+    from v420.proof_carrying_rsi import compute_tcb_sha256 as compute_v420_tcb_sha256
+
     pre_v370 = compute_v370_tcb_sha256()
     pre_v420 = compute_v420_tcb_sha256()
     pre_gov = compute_governor_sha256()
@@ -847,6 +847,9 @@ def _build_live_trace_samples(
     if not verified_traces:
         return []
 
+    import numpy as np
+    from v400.multimodal_encoder import D_MODEL, MultimodalSample
+
     # Compute class prototypes for hard classes (4..7) to anchor live trace embeddings cleanly
     class_protos: Dict[int, np.ndarray] = {}
     for cls in range(4, 8):
@@ -890,6 +893,10 @@ def run_teacher_student_distillation(
     require_live: bool = False,
 ) -> Dict[str, Any]:
     """End-to-end Teacher (Inkling-2-Mini-Uncensored) -> Student (LoRAMoENet + AsmLlm) distillation."""
+    from v400.lora_moe import LoRAMoENet
+    from v400.multimodal_encoder import generate_multimodal_dataset
+    from v430.backbone_adapter import AsmLlmBackend
+
     if base_dir is None:
         base_dir = os.path.dirname(os.path.abspath(__file__))
     ckpt_dir = os.path.join(base_dir, "checkpoints")

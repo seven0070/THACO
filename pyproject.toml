@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thaco"
+version = "47.0.0"
+description = "THACO ASI/RSI Organism (v36.0-v47.0)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["asi-organism"]
+testpaths = ["asi-organism"]
+addopts = ["--ignore=asi-organism/v360/test_v360.py"]

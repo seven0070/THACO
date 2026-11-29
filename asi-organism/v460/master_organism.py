@@ -49,28 +49,38 @@ def _eval_layer_v430(seed: int = 400) -> Dict[str, Any]:
     with open(report_path, "r", encoding="utf-8") as f:
         rep = json.load(f)
 
-    # Live INT8 quantization check on trained v400 checkpoint
-    ds = generate_multimodal_dataset(seed=seed)
-    net = LoRAMoENet(seed=seed)
-    data = np.load(ckpt_path)
-    net.W_0[:] = data["W_0"]
-    net.W_0_sha256 = hashlib.sha256(net.W_0.tobytes()).hexdigest()
-    for k, arr in net.trainable_params().items():
-        if k in data:
-            arr[:] = data[k]
-    q_net = QuantizedLoRAMoEBackend(net)
-    q_eval = q_net.evaluate(ds.eval_heldout)
+    # Live INT8 quantization check on trained v400 checkpoint (if present on disk;
+    # checkpoints are gitignored on a fresh clone, so fall back to report metrics).
+    if os.path.isfile(ckpt_path):
+        ds = generate_multimodal_dataset(seed=seed)
+        net = LoRAMoENet(seed=seed)
+        data = np.load(ckpt_path)
+        net.W_0[:] = data["W_0"]
+        net.W_0_sha256 = hashlib.sha256(net.W_0.tobytes()).hexdigest()
+        for k, arr in net.trainable_params().items():
+            if k in data:
+                arr[:] = data[k]
+        q_net = QuantizedLoRAMoEBackend(net)
+        q_eval = q_net.evaluate(ds.eval_heldout)
+        int8_acc = float(q_eval["accuracy_pct"]) / 100.0
+        compression_ratio = q_net.compression_ratio
+        ckpt_live_verified = True
+    else:
+        qlora = rep.get("quantized_lora_moe", {})
+        int8_acc = float(qlora.get("int8_accuracy_pct", 0.0)) / 100.0
+        compression_ratio = float(qlora.get("w0_compression_ratio", 0.0))
+        ckpt_live_verified = False
 
     ver = rep.get("verification", {})
     all_ok = bool(ver.get("all_passed", False))
-    int8_acc = float(q_eval["accuracy_pct"]) / 100.0
     score = round(0.5 * int8_acc + 0.5 * (1.0 if all_ok else 0.0), 4)
     return {
         "layer": "v430_foundation_backbone",
         "status": "loaded",
         "report_sha256": _file_sha256(report_path),
         "live_int8_accuracy": round(int8_acc, 4),
-        "w0_compression_ratio": q_net.compression_ratio,
+        "w0_compression_ratio": compression_ratio,
+        "ckpt_live_verified": ckpt_live_verified,
         "merkle_verified": bool(ver.get("merkle_boot_verified", False)),
         "passed": all_ok,
         "score": score,
@@ -93,7 +103,7 @@ def _eval_dynamic_layer(layer_tag: str, report_filename: str) -> Dict[str, Any]:
 
     # Support both v420/v430-style `verification.all_passed` and v440-style top-level fields
     ver = rep.get("verification", {})
-    merkle_ok = bool(rep.get("merkle_boot_verified", ver.get("merkle_boot_verified", True)))
+    merkle_ok = bool(rep.get("merkle_boot_verified", ver.get("merkle_boot_verified", False)))
     wall_ok = bool(rep.get("wall_budget_ok", rep.get("wall_clock_under_25s", ver.get("wall_clock_under_25s", True))))
     explicit_pass = rep.get("all_passed", rep.get("passed", ver.get("all_passed", None)))
     if explicit_pass is None:
