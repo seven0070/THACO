@@ -159,6 +159,22 @@ class LoRAMoENet:
         }
         return logits, cache
 
+    def probe_hidden(self, x: np.ndarray, top_k: int = 4) -> Dict[str, object]:
+        """Extract hidden representation `h_mix` without modifying weights and run sparse_activation_probe."""
+        from pathlib import Path
+        import sys
+
+        asi_dir = str(Path(__file__).resolve().parents[1])
+        if asi_dir not in sys.path:
+            sys.path.insert(0, asi_dir)
+        from v470.mathematical_self_model import sparse_activation_probe
+
+        x_in = x.reshape(1, -1) if x.ndim == 1 else x
+        _, cache = self.forward(x_in.astype(np.float32, copy=False))
+        h_mix: np.ndarray = cache["h_mix"]  # type: ignore[assignment]
+        vec = h_mix[0] if h_mix.shape[0] == 1 else np.mean(h_mix, axis=0)
+        return sparse_activation_probe(vec.tolist(), top_k=top_k)
+
     def _backward_from_dlogits(
         self,
         dlogits: np.ndarray,

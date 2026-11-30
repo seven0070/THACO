@@ -476,6 +476,7 @@
     <div class="header-meta">
       <span id="hdr-tcb" class="pill ok">TCB: VERIFYING</span>
       <span id="hdr-mode" class="pill info">MODE: --</span>
+      <span id="hdr-bp" class="pill ok">QUEUE: 0/2</span>
       <span id="hdr-reqs" class="pill">REQ: 0</span>
       <span id="hdr-uptime" class="pill">UP: 0s</span>
     </div>
@@ -635,6 +636,10 @@
             <span>gov_session</span>
             <span id="h-gov">--</span>
           </div>
+          <div class="hash-row">
+            <span>backpressure</span>
+            <span id="h-bp">OK (0/2, rej=0)</span>
+          </div>
         </div>
 
         <div class="control-panel">
@@ -700,6 +705,18 @@
     hdrTcb.textContent = tcbOk ? "TCB: INTEGRITY OK" : "TCB: TAMPER ALERT";
     hdrTcb.className = "pill " + (tcbOk ? "ok" : "err");
     el("hdr-mode").textContent = "MODE: " + (art.mode || "--");
+    const bp = data.backpressure || {};
+    const bpInFlight = Number(bp.in_flight_synthesis ?? 0);
+    const bpMax = Number(bp.max_concurrent_synthesis ?? 2);
+    const bpActive = Boolean(bp.backpressure_active);
+    const bpRej = Number(bp.backpressure_rejections ?? 0);
+    const hdrBp = el("hdr-bp");
+    if (hdrBp) {
+      hdrBp.textContent = bpActive
+        ? `QUEUE: FULL (${bpInFlight}/${bpMax}) rej=${bpRej}`
+        : `QUEUE: ${bpInFlight}/${bpMax}${bpRej > 0 ? ` rej=${bpRej}` : ""}`;
+      hdrBp.className = "pill " + (bpActive ? "err" : bpRej > 0 ? "warn" : "ok");
+    }
     el("hdr-reqs").textContent = "REQ: " + (meta.requests_served ?? 0);
     el("hdr-uptime").textContent = "UP: " + (meta.uptime_s ?? 0) + "s";
     el("left-sync").textContent = new Date().toLocaleTimeString();
@@ -805,6 +822,11 @@
     el("h-gov").textContent = gov
       ? `chunks=${gov.chunks_seen} abort=${gov.aborted}`
       : "no active session";
+    const hBp = el("h-bp");
+    if (hBp) {
+      hBp.textContent = `${bpActive ? "ACTIVE" : "OK"} (${bpInFlight}/${bpMax}, rej=${bpRej})`;
+      hBp.style.color = bpActive ? "var(--red)" : bpRej > 0 ? "var(--amber)" : "var(--green)";
+    }
 
     // Temporal Brief (most recent first)
     el("brief-list").innerHTML = [...brief]
@@ -997,10 +1019,14 @@
         appendExchange(`<div class="exchange-prompt">SELF-CODE ERROR (${resp.status})</div><div class="turn-msg">${escapeHtml(data.error?.message || JSON.stringify(data))}</div>`);
       } else {
         const stats = data.search_stats || {};
+        const instinctBadge = stats.instinct_hit
+          ? `<span class="pill ok" style="border-color:rgba(168,85,247,0.6);color:var(--violet)">INSTINCT HIT</span>`
+          : "";
         appendExchange(`
           <div class="exchange-prompt">&gt; Self-Code (No LLM): ${escapeHtml(data.task_name || preset)}</div>
           <div class="badges-row">
             <span class="pill ${data.ok ? "ok" : "err"}">SYNTH: ${data.ok ? "PASS" : "FAIL"}</span>
+            ${instinctBadge}
             <span class="pill info">EVAL: ${escapeHtml(stats.candidates_evaluated ?? 0)}</span>
             <span class="pill info">GEN: ${escapeHtml(stats.generations ?? 1)}</span>
             <span class="pill ok">TIME: ${escapeHtml(stats.elapsed_ms ?? 0)}ms</span>

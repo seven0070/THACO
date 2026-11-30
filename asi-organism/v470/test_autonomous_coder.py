@@ -348,3 +348,157 @@ def test_self_code_evolver_rollback_on_metamorphic_failure(tmp_path: Path) -> No
     assert chain.boot_verify() is True
     assert chain.blocks[-1].event == "SELF_MOD_ROLLBACK"
 
+
+def test_instinct_hit_reuses_skill_in_zero_generations(tmp_path: Path) -> None:
+    lib = LearnedSkillLibrary(tmp_path / "skills_instinct.json")
+    synth = AutonomousPythonSynthesizer(skill_library=lib, seed=470)
+
+    # First synthesis learns and saves `sum_even_squares`
+    first = synth.synthesize(PRESET_SPECS["sum_even_squares"], save_to_library=True)
+    assert first.ok, first.error
+    assert first.search_stats["instinct_hit"] is False
+    assert first.search_stats["generations"] >= 1
+
+    # Second synthesis with a different function name & arg name should hit instinct in 0 generations
+    renamed_spec = SynthesisSpec(
+        name="even_sq_total_alias",
+        arg_names=("arr",),
+        arg_types=("list[int]",),
+        return_type="int",
+        io_examples=(
+            (([1, 2, 3, 4],), 20),
+            (([2, 4, 6],), 56),
+            (([],), 0),
+        ),
+    )
+    second = synth.synthesize(renamed_spec, save_to_library=False)
+    assert second.ok, second.error
+    assert second.search_stats["instinct_hit"] is True
+    assert second.search_stats["generations"] == 0
+    assert second.search_stats["candidates_evaluated"] == 1
+    assert second.search_stats["elapsed_ms"] < 50.0
+
+    ns: dict = {"__builtins__": SAFE_BUILTINS_DICT, **SAFE_BUILTINS_DICT}
+    exec(second.source, ns, ns)
+    assert ns["even_sq_total_alias"]([1, 2, 3, 4, 5, 6]) == 56
+
+
+def test_anti_shortcut_property_check_rejects_lazy_constant(tmp_path: Path) -> None:
+    lib = LearnedSkillLibrary(tmp_path / "skills_prop.json")
+    synth = AutonomousPythonSynthesizer(skill_library=lib, seed=470)
+
+    # 1. Tightened PRESET_SPECS["count_above_mean"] must synthesize genuine mean comparison
+    res_mean = synth.synthesize(PRESET_SPECS["count_above_mean"], save_to_library=False)
+    assert res_mean.ok, res_mean.error
+    assert "sum(" in res_mean.source and "len(" in res_mean.source
+    ns_m: dict = {"__builtins__": SAFE_BUILTINS_DICT, **SAFE_BUILTINS_DICT}
+    exec(res_mean.source, ns_m, ns_m)
+    fn_m = ns_m["count_above_mean"]
+    assert fn_m([10, 20, 30, 40]) == 2
+    assert fn_m([100, 100, 200]) == 1
+
+    # 2. Spec with an under-constrained io_example where a shortcut (return 2) passes IO,
+    #    but property_checks rejects the lazy constant immediately.
+    shortcut_spec = SynthesisSpec(
+        name="always_reject_constant_shortcut",
+        arg_names=("vals",),
+        arg_types=("list[int]",),
+        return_type="int",
+        io_examples=((([1, 2, 3, 4, 5],), 2),),
+        property_checks=(lambda f: f([10, 10, 10]) == 0 and f([100, 100, 200]) == 1,),
+    )
+    res_prop = synth.synthesize(shortcut_spec, save_to_library=False)
+    # If synthesis succeeds, it MUST satisfy the property_check (never the lazy `return 2` shortcut)
+    if res_prop.ok:
+        ns_p: dict = {"__builtins__": SAFE_BUILTINS_DICT, **SAFE_BUILTINS_DICT}
+        exec(res_prop.source, ns_p, ns_p)
+        fn_p = ns_p["always_reject_constant_shortcut"]
+        assert fn_p([10, 10, 10]) == 0
+        assert fn_p([100, 100, 200]) == 1
+    else:
+        # Even if not synthesized, the lazy constant candidate must have been rejected
+        assert res_prop.source.strip() != "def always_reject_constant_shortcut(vals):\n    return 2"
+
+
+def test_api_synthesize_bounded_queue_backpressure_returns_429() -> None:
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from v470.api_server import ThacoApiState, make_handler
+
+    api_key = "test-bp-key"
+    state = ThacoApiState(api_key=api_key, max_concurrent_synthesis=1)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        # Hold the single synthesis slot to simulate an in-flight synthesis request
+        acquired = state._synthesis_semaphore.acquire(blocking=False)
+        assert acquired is True
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/v1/thaco/synthesize",
+                data=json.dumps({"preset": "sum_even_squares", "save_to_library": False}).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(req, timeout=10)
+            err = exc_info.value
+            assert err.code == 429
+            assert err.headers.get("Retry-After") == "1"
+            body = json.loads(err.read().decode("utf-8"))
+            assert body["ok"] is False
+            assert body["error"]["type"] == "backpressure_limit"
+
+            # Introspect must report backpressure_active=True and backpressure_rejections==1
+            req_intro = urllib.request.Request(
+                f"http://127.0.0.1:{port}/v1/thaco/introspect",
+                headers={"Authorization": f"Bearer {api_key}"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req_intro, timeout=10) as resp_intro:
+                intro = json.loads(resp_intro.read().decode("utf-8"))
+            bp = intro["backpressure"]
+            assert bp["max_concurrent_synthesis"] == 1
+            assert bp["backpressure_active"] is True
+            assert bp["backpressure_rejections"] == 1
+        finally:
+            state._synthesis_semaphore.release()
+
+        # After releasing the slot, synthesis succeeds with 200 and queue drains
+        req_ok = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/thaco/synthesize",
+            data=json.dumps({"preset": "sum_even_squares", "save_to_library": False}).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req_ok, timeout=15) as resp_ok:
+            assert resp_ok.status == 200
+            ok_body = json.loads(resp_ok.read().decode("utf-8"))
+            assert ok_body["ok"] is True
+
+        req_intro2 = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/thaco/introspect",
+            headers={"Authorization": f"Bearer {api_key}"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req_intro2, timeout=10) as resp_intro2:
+            intro2 = json.loads(resp_intro2.read().decode("utf-8"))
+        bp2 = intro2["backpressure"]
+        assert bp2["in_flight_synthesis"] == 0
+        assert bp2["backpressure_active"] is False
+        assert bp2["backpressure_rejections"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+

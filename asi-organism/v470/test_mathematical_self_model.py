@@ -21,6 +21,7 @@ from v470.mathematical_self_model import (  # noqa: E402
     InternalState,
     MathematicalSelfModel,
     SubsystemSignal,
+    sparse_activation_probe,
 )
 
 
@@ -213,3 +214,45 @@ def test_api_server_introspect_exposes_mathematical_self_model_and_stdlib_boot()
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_sparse_activation_probe_healthy_vs_collapsed_and_lora_moe_hook() -> None:
+    # 1. Healthy sparse activation vector: 4 active units out of 16
+    healthy = [0.0] * 12 + [1.2, 0.8, 0.5, 0.2]
+    res_healthy = sparse_activation_probe(healthy, top_k=4)
+    assert res_healthy["collapsed"] is False
+    assert res_healthy["anomaly_score"] < 0.25
+    assert res_healthy["l1_l2_sparsity"] > 0.5
+    assert res_healthy["top_k_concentration"] == 1.0
+    assert 0.7 <= res_healthy["dead_ratio"] <= 0.8
+
+    # 2. All-dead zero vector -> collapsed=True, dead_ratio=1.0, anomaly_score=1.0
+    dead = [0.0] * 16
+    res_dead = sparse_activation_probe(dead, top_k=4)
+    assert res_dead["collapsed"] is True
+    assert res_dead["dead_ratio"] == 1.0
+    assert res_dead["anomaly_score"] == 1.0
+
+    # 3. Saturated constant vector -> collapsed=True, low sparsity, anomaly_score=1.0
+    saturated = [5.0] * 16
+    res_sat = sparse_activation_probe(saturated, top_k=4)
+    assert res_sat["collapsed"] is True
+    assert res_sat["l1_l2_sparsity"] == 0.0
+    assert res_sat["anomaly_score"] == 1.0
+
+    # 4. LoRAMoENet.probe_hidden(x) runs without modifying weights
+    import numpy as np
+    from v400.lora_moe import LoRAMoENet
+
+    net = LoRAMoENet(seed=400)
+    before_sha = net.W_0_sha256
+    before_wg = net.W_g.copy()
+    x = np.random.default_rng(7).standard_normal((1, net.d_model)).astype(np.float32)
+    probe = net.probe_hidden(x, top_k=4)
+    assert net.verify_base_frozen() is True
+    assert net.W_0_sha256 == before_sha
+    assert np.array_equal(net.W_g, before_wg)
+    for k in ("l1_l2_sparsity", "top_k_concentration", "dead_ratio", "collapsed", "anomaly_score"):
+        assert k in probe
+    assert 0.0 <= float(probe["anomaly_score"]) <= 1.0
+

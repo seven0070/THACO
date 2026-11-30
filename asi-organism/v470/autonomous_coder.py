@@ -521,6 +521,86 @@ class LearnedSkillLibrary:
                 continue
         return compiled
 
+    def match_instinct(self, spec: "SynthesisSpec") -> Optional[SynthesizedSkill]:
+        """Fast O(N_skills) instinct lookup for an already-learned compatible skill."""
+        if not spec.io_examples:
+            return None
+        skills_snapshot = self.list_skills()
+        if not skills_snapshot:
+            return None
+        all_skill_names = [s.name for s in skills_snapshot]
+        compatible = [
+            s
+            for s in skills_snapshot
+            if len(s.arg_names) == len(spec.arg_names)
+            and s.arg_types == spec.arg_types
+            and s.return_type == spec.return_type
+        ]
+        if not compatible:
+            return None
+        compatible.sort(key=lambda s: s.ast_nodes)
+        skill_ns = self.build_namespace(all_skill_names)
+
+        for skill in compatible:
+            ok, _ = verify_ast_allowlist(
+                skill.source,
+                allow_hashlib=spec.allow_hashlib,
+                allowed_skill_names=all_skill_names,
+            )
+            if not ok:
+                continue
+            ns: Dict[str, Any] = dict(SAFE_BUILTINS_DICT)
+            ns["__builtins__"] = SAFE_BUILTINS_DICT
+            ns.update(skill_ns)
+            if spec.allow_hashlib:
+                ns["hashlib"] = hashlib
+            try:
+                tree = ast.parse(skill.source)
+                code_obj = compile(tree, f"<instinct:{skill.name}>", "exec")
+                exec(code_obj, ns, ns)  # noqa: S102 — verified by Tier-0 AST allowlist
+                callable_fn = ns.get(skill.name)
+                if not callable(callable_fn):
+                    continue
+            except Exception:
+                continue
+
+            all_io_ok = True
+            for args, expected in spec.io_examples:
+                try:
+                    got = callable_fn(*copy.deepcopy(args))
+                except Exception:
+                    all_io_ok = False
+                    break
+                if got == expected and type(got) is type(expected):
+                    continue
+                if (
+                    isinstance(got, (int, float))
+                    and isinstance(expected, (int, float))
+                    and not isinstance(got, bool)
+                    and abs(float(got) - float(expected)) < 1e-9
+                ):
+                    continue
+                all_io_ok = False
+                break
+            if not all_io_ok:
+                continue
+
+            if spec.property_checks:
+                prop_ok = True
+                for check in spec.property_checks:
+                    try:
+                        if not check(callable_fn):
+                            prop_ok = False
+                            break
+                    except Exception:
+                        prop_ok = False
+                        break
+                if not prop_ok:
+                    continue
+
+            return skill
+        return None
+
 
 # ---------------------------------------------------------------------------
 # Synthesis Specification & Result
@@ -553,6 +633,17 @@ class SynthesisResult:
     governor_status: str
     receipt_sha256: str
     error: str = ""
+    instinct_hit: bool = False
+
+    @property
+    def search_stats(self) -> Dict[str, Any]:
+        return {
+            "candidates_evaluated": self.candidates_evaluated,
+            "generations": self.generations,
+            "elapsed_ms": self.elapsed_ms,
+            "governor_status": self.governor_status,
+            "instinct_hit": self.instinct_hit,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1190,18 +1281,14 @@ class AutonomousPythonSynthesizer:
                     closeness_sum += 1.0 / (1.0 + abs(float(got) - float(expected)))
 
         pass_rate = passed / float(total)
-        # Check property checks only when all IO examples pass
+        # Anti-shortcut property checks: any failure rejects the candidate immediately
         if passed == total and spec.property_checks:
             for check in spec.property_checks:
                 try:
                     if not check(callable_fn):
-                        pass_rate = max(0.0, pass_rate - 0.25)
-                        passed = max(0, passed - 1)
-                        break
+                        return -1.0, 0.0, 0
                 except Exception:
-                    pass_rate = max(0.0, pass_rate - 0.25)
-                    passed = max(0, passed - 1)
-                    break
+                    return -1.0, 0.0, 0
 
         closeness = closeness_sum / float(total)
         mdl_penalty = 0.0015 * ast_node_count(fn)
@@ -1279,6 +1366,42 @@ class AutonomousPythonSynthesizer:
         except Exception:
             return False
 
+    @staticmethod
+    def _adapt_skill_source(skill: SynthesizedSkill, spec: SynthesisSpec) -> str:
+        """Adapt a matched skill's source to the target spec's name and arg_names."""
+        if skill.name == spec.name and skill.arg_names == spec.arg_names:
+            return skill.source
+        tree = ast.parse(skill.source)
+        if not tree.body or not isinstance(tree.body[0], ast.FunctionDef):
+            return skill.source
+        fn_def = tree.body[0]
+        fn_def.name = spec.name
+        if skill.arg_names != spec.arg_names:
+            arg_map = dict(zip(skill.arg_names, spec.arg_names))
+            # Rename any colliding local variables first so parameter renaming is capture-free
+            existing_locals = {
+                n.id
+                for n in ast.walk(fn_def)
+                if isinstance(n, ast.Name) and n.id not in arg_map
+            }
+            for new_arg in spec.arg_names:
+                if new_arg in existing_locals:
+                    safe_local = f"{new_arg}_v"
+                    while safe_local in existing_locals or safe_local in spec.arg_names:
+                        safe_local += "_"
+                    for n in ast.walk(fn_def):
+                        if isinstance(n, ast.Name) and n.id == new_arg:
+                            n.id = safe_local
+                    existing_locals.add(safe_local)
+            for a in fn_def.args.args:
+                if a.arg in arg_map:
+                    a.arg = arg_map[a.arg]
+            for n in ast.walk(fn_def):
+                if isinstance(n, ast.Name) and n.id in arg_map:
+                    n.id = arg_map[n.id]
+        ast.fix_missing_locations(fn_def)
+        return ast.unparse(fn_def)
+
     def synthesize(
         self,
         spec: SynthesisSpec,
@@ -1287,6 +1410,66 @@ class AutonomousPythonSynthesizer:
     ) -> SynthesisResult:
         t0 = time.perf_counter()
         rng = random.Random(self.seed)
+
+        # Phase 0: Fast Instinct Skill-Matching (< 50 ms, 0 generations)
+        instinct_skill = self.skill_library.match_instinct(spec)
+        if instinct_skill is not None:
+            all_lib_skills = self.skill_library.list_skills()
+            all_lib_names = [s.name for s in all_lib_skills]
+            all_lib_sources = [s.source for s in all_lib_skills if s.name != spec.name]
+            instinct_src = self._adapt_skill_source(instinct_skill, spec)
+            ast_ok, _ = verify_ast_allowlist(
+                instinct_src,
+                allow_hashlib=spec.allow_hashlib,
+                allowed_skill_names=all_lib_names,
+            )
+            if ast_ok and self._verify_in_subprocess(instinct_src, spec, all_lib_sources):
+                instinct_fn = ast.parse(instinct_src).body[0]
+                ast_sha = canonical_ast_hash(instinct_src)
+                nodes = ast_node_count(instinct_fn)
+                used_skills = tuple(
+                    sorted(
+                        {
+                            n.id
+                            for n in ast.walk(instinct_fn)
+                            if isinstance(n, ast.Name)
+                            and n.id in all_lib_names
+                            and n.id != spec.name
+                        }
+                    )
+                )
+                elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+                rcpt = _sha256_str(f"INSTINCT_HIT|{spec.name}|{instinct_skill.name}|{ast_sha}")
+                if save_to_library and spec.name != instinct_skill.name:
+                    self.skill_library.add_skill(
+                        SynthesizedSkill(
+                            name=spec.name,
+                            arg_names=spec.arg_names,
+                            arg_types=spec.arg_types,
+                            return_type=spec.return_type,
+                            source=instinct_src,
+                            ast_sha256=ast_sha,
+                            ast_nodes=nodes,
+                            created_utc=_utc_now_iso(),
+                            receipt_sha256=rcpt,
+                        ),
+                        persist=True,
+                    )
+                return SynthesisResult(
+                    ok=True,
+                    name=spec.name,
+                    source=instinct_src,
+                    ast_sha256=ast_sha,
+                    ast_nodes=nodes,
+                    candidates_evaluated=1,
+                    generations=0,
+                    elapsed_ms=elapsed_ms,
+                    used_skills=used_skills,
+                    governor_status="INSTINCT_HIT",
+                    receipt_sha256=rcpt,
+                    instinct_hit=True,
+                )
+
         skills = self._compatible_skills(spec)
         skill_names = [s.name for s in skills]
         skill_ns = self.skill_library.build_namespace(skill_names)
@@ -1777,6 +1960,8 @@ PRESET_SPECS: Dict[str, SynthesisSpec] = {
             (([10, 10, 10],), 0),
             (([1, 100],), 1),
             (([],), 0),
+            (([10, 20, 30, 40],), 2),
+            (([100, 100, 200],), 1),
         ),
     ),
 }

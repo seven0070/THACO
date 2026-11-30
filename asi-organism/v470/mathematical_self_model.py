@@ -420,3 +420,74 @@ class MathematicalSelfModel:
         if self._last_step is None:
             return self.step(self.equilibrium).to_snapshot()
         return self._last_step.to_snapshot()
+
+
+def sparse_activation_probe(
+    activations: Sequence[float],
+    top_k: int = 4,
+) -> Dict[str, Any]:
+    """Pre-output sparse activation probe (pure stdlib, zero external deps).
+
+    Computes:
+      - l1_l2_sparsity: normalized Hoyer sparsity in [0.0, 1.0]
+      - top_k_concentration: fraction of L1 mass in top-k activations in [0.0, 1.0]
+      - dead_ratio: fraction of near-zero (|a| <= 1e-6) activations in [0.0, 1.0]
+      - collapsed: True if activations collapse to all/nearly-all 0 or a single constant
+      - anomaly_score: scalar health anomaly score in [0.0, 1.0]
+    """
+    n = len(activations)
+    if n == 0:
+        return {
+            "l1_l2_sparsity": 0.0,
+            "top_k_concentration": 0.0,
+            "dead_ratio": 1.0,
+            "collapsed": True,
+            "anomaly_score": 1.0,
+        }
+
+    vals = [float(v) for v in activations]
+    abs_vals = [abs(v) for v in vals]
+    l1 = sum(abs_vals)
+    l2 = math.sqrt(sum(v * v for v in vals))
+
+    if n == 1:
+        l1_l2_sparsity = 1.0 if l2 <= 1e-12 else 0.0
+    elif l2 <= 1e-12:
+        l1_l2_sparsity = 1.0
+    else:
+        sqrt_n = math.sqrt(n)
+        l1_l2_sparsity = _clamp01((sqrt_n - (l1 / l2)) / (sqrt_n - 1.0))
+
+    k = max(1, min(int(top_k), n))
+    if l1 <= 1e-12:
+        top_k_concentration = 0.0
+    else:
+        sorted_abs = sorted(abs_vals, reverse=True)
+        top_k_concentration = _clamp01(sum(sorted_abs[:k]) / l1)
+
+    dead_count = sum(1 for a in abs_vals if a <= 1e-6)
+    dead_ratio = dead_count / float(n)
+
+    mean_v = sum(vals) / float(n)
+    std_v = math.sqrt(sum((v - mean_v) ** 2 for v in vals) / float(n))
+    constant_collapse = (n >= 2) and (std_v <= 1e-6 * max(1.0, abs(mean_v)))
+    near_all_dead = (dead_ratio >= 0.95) or (l2 <= 1e-12)
+    near_all_uniform = (n >= 4) and (l1_l2_sparsity <= 0.02)
+    collapsed = bool(near_all_dead or constant_collapse or near_all_uniform)
+
+    dead_penalty = max(0.0, (dead_ratio - 0.85) / 0.15)
+    dense_penalty = max(0.0, (0.20 - l1_l2_sparsity) / 0.20) if n > 1 else 0.0
+    anomaly_score = _clamp01(max(dead_penalty, dense_penalty))
+    if collapsed:
+        anomaly_score = max(0.85, anomaly_score)
+    if near_all_dead or constant_collapse:
+        anomaly_score = 1.0
+
+    return {
+        "l1_l2_sparsity": round(l1_l2_sparsity, 6),
+        "top_k_concentration": round(top_k_concentration, 6),
+        "dead_ratio": round(dead_ratio, 6),
+        "collapsed": collapsed,
+        "anomaly_score": round(anomaly_score, 6),
+    }
+

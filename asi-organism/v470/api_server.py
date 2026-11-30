@@ -254,11 +254,13 @@ class ThacoApiState:
         upstream_url: str = "",
         upstream_key: str = "",
         upstream_model: str = "inkling-2-mini-uncensored",
+        max_concurrent_synthesis: int = 2,
     ) -> None:
         self.api_key = api_key
         self.upstream_url = upstream_url.rstrip("/")
         self.upstream_key = upstream_key
         self.upstream_model = upstream_model
+        self.max_concurrent_synthesis = max(1, int(max_concurrent_synthesis))
         self.started_at = time.time()
         self.request_count = 0
         self.v460_report = _load_json(V460_REPORT_PATH)
@@ -266,10 +268,27 @@ class ThacoApiState:
         self.kaggle_traces = load_live_kaggle_traces(KAGGLE_REPORT_PATH)
         self._count_lock = threading.Lock()
         self._governor_lock = threading.Lock()
+        self._synthesis_lock = threading.Lock()
+        self._synthesis_semaphore = threading.Semaphore(self.max_concurrent_synthesis)
+        self.in_flight_synthesis: int = 0
+        self.backpressure_rejections: int = 0
         self._session_governors: OrderedDict[str, Tuple[StreamingLoopGovernor, threading.Lock]] = OrderedDict()
         self.skill_library = LearnedSkillLibrary(DEFAULT_SKILL_LIBRARY_PATH)
         self.homeostasis = HomeostaticState(self.v470_report)
         self.homeostasis.set_learned_skills_count(self.skill_library.count())
+
+    def backpressure_snapshot(self) -> Dict[str, Any]:
+        with self._synthesis_lock:
+            in_flight = self.in_flight_synthesis
+            rejections = self.backpressure_rejections
+        sem_val = getattr(self._synthesis_semaphore, "_value", None)
+        sem_full = (sem_val <= 0) if isinstance(sem_val, int) else False
+        return {
+            "max_concurrent_synthesis": self.max_concurrent_synthesis,
+            "in_flight_synthesis": in_flight,
+            "backpressure_active": bool(in_flight >= self.max_concurrent_synthesis or sem_full),
+            "backpressure_rejections": rejections,
+        }
 
     def increment_request_count(self) -> int:
         with self._count_lock:
@@ -375,6 +394,7 @@ class ThacoApiState:
                 "uptime_s": round(time.time() - self.started_at, 2),
             },
             "mathematical_self_model": snap["mathematical_self_model"],
+            "backpressure": self.backpressure_snapshot(),
             "bots": snap["bots"],
             "temporal_brief": snap["temporal_brief"],
         }
@@ -469,7 +489,12 @@ def make_handler(state: ThacoApiState):
             sys.stdout.write(f"[THACO-API] {self.address_string()} - {fmt % args}\n")
             sys.stdout.flush()
 
-        def _send_json(self, code: int, body: Dict[str, Any]) -> None:
+        def _send_json(
+            self,
+            code: int,
+            body: Dict[str, Any],
+            headers: Optional[Dict[str, str]] = None,
+        ) -> None:
             raw = json.dumps(body, indent=2).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
@@ -477,6 +502,9 @@ def make_handler(state: ThacoApiState):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            if headers:
+                for hk, hv in headers.items():
+                    self.send_header(hk, str(hv))
             self.end_headers()
             self.wfile.write(raw)
 
@@ -927,177 +955,201 @@ def make_handler(state: ThacoApiState):
                 return
 
             if path == "/v1/thaco/synthesize":
-                session_id = (
-                    self.headers.get("X-Session-Id")
-                    or str(body.get("session_id") or body.get("user") or "default")
-                ).strip()
-                tier0 = state.homeostasis.check_tcb_integrity(state.v470_report)
-                if not tier0["tcb_tamper_ok"]:
+                if not state._synthesis_semaphore.acquire(blocking=False):
+                    with state._synthesis_lock:
+                        state.backpressure_rejections += 1
                     self._send_json(
-                        403,
+                        429,
                         {
                             "ok": False,
-                            "tcb_tamper_ok": False,
-                            "tier0_integrity": tier0,
                             "error": {
-                                "message": "Fail-closed: TCB tamper detected; synthesis refused.",
-                                "type": "tcb_tamper_error",
+                                "message": "Synthesis queue at capacity; backpressure active.",
+                                "type": "backpressure_limit",
                             },
                         },
+                        headers={"Retry-After": "1"},
                     )
                     return
 
-                preset = str(body.get("preset", "")).strip()
-                if preset:
-                    save_to_library = bool(body.get("save_to_library", True))
-                    if preset not in PRESET_SPECS:
+                with state._synthesis_lock:
+                    state.in_flight_synthesis += 1
+                try:
+                    session_id = (
+                        self.headers.get("X-Session-Id")
+                        or str(body.get("session_id") or body.get("user") or "default")
+                    ).strip()
+                    tier0 = state.homeostasis.check_tcb_integrity(state.v470_report)
+                    if not tier0["tcb_tamper_ok"]:
                         self._send_json(
-                            400,
+                            403,
                             {
                                 "ok": False,
+                                "tcb_tamper_ok": False,
+                                "tier0_integrity": tier0,
                                 "error": {
-                                    "message": f"Unknown preset '{preset}'.",
-                                    "type": "invalid_preset",
-                                },
-                                "available_presets": sorted(PRESET_SPECS.keys()),
-                            },
-                        )
-                        return
-                    spec = PRESET_SPECS[preset]
-                else:
-                    save_to_library = bool(body.get("save_to_library", False))
-                    fn_name = str(body.get("name", "")).strip()
-                    raw_arg_names = body.get("arg_names")
-                    raw_arg_types = body.get("arg_types")
-                    return_type = str(body.get("return_type", "int")).strip()
-                    raw_examples = body.get("io_examples")
-                    if (
-                        not fn_name
-                        or not fn_name.isidentifier()
-                        or fn_name.startswith("_")
-                        or not isinstance(raw_arg_names, list)
-                        or not (1 <= len(raw_arg_names) <= 4)
-                        or not all(
-                            isinstance(a, str) and a.isidentifier() and not a.startswith("_")
-                            for a in raw_arg_names
-                        )
-                        or len(set(raw_arg_names)) != len(raw_arg_names)
-                        or not isinstance(raw_arg_types, list)
-                        or len(raw_arg_names) != len(raw_arg_types)
-                        or not all(isinstance(t, str) and t.strip() for t in raw_arg_types)
-                        or not isinstance(raw_examples, list)
-                        or not (1 <= len(raw_examples) <= 16)
-                    ):
-                        self._send_json(
-                            400,
-                            {
-                                "ok": False,
-                                "error": {
-                                    "message": "Provide valid 'preset' or custom spec ('name', 'arg_names' (1..4 unique identifiers), 'arg_types', 'return_type', 'io_examples' (1..16)).",
-                                    "type": "invalid_spec",
+                                    "message": "Fail-closed: TCB tamper detected; synthesis refused.",
+                                    "type": "tcb_tamper_error",
                                 },
                             },
                         )
                         return
-                    arg_names = tuple(raw_arg_names)
-                    arg_types = tuple(t.strip() for t in raw_arg_types)
-                    parsed_examples = []
-                    for item in raw_examples:
-                        if not isinstance(item, (list, tuple)) or len(item) != 2:
+
+                    preset = str(body.get("preset", "")).strip()
+                    if preset:
+                        save_to_library = bool(body.get("save_to_library", True))
+                        if preset not in PRESET_SPECS:
                             self._send_json(
                                 400,
-                                {"ok": False, "error": {"message": "Each io_example must be [args_list, expected].", "type": "invalid_spec"}},
+                                {
+                                    "ok": False,
+                                    "error": {
+                                        "message": f"Unknown preset '{preset}'.",
+                                        "type": "invalid_preset",
+                                    },
+                                    "available_presets": sorted(PRESET_SPECS.keys()),
+                                },
                             )
                             return
-                        args_part, exp_part = item
-                        if not isinstance(args_part, (list, tuple)):
-                            args_part = [args_part]
-                        parsed_examples.append((tuple(args_part), exp_part))
-                    spec = SynthesisSpec(
-                        name=fn_name,
-                        arg_names=arg_names,
-                        arg_types=arg_types,
-                        return_type=return_type,
-                        io_examples=tuple(parsed_examples),
-                        allow_hashlib=bool(body.get("allow_hashlib", False)),
-                    )
+                        spec = PRESET_SPECS[preset]
+                    else:
+                        save_to_library = bool(body.get("save_to_library", False))
+                        fn_name = str(body.get("name", "")).strip()
+                        raw_arg_names = body.get("arg_names")
+                        raw_arg_types = body.get("arg_types")
+                        return_type = str(body.get("return_type", "int")).strip()
+                        raw_examples = body.get("io_examples")
+                        if (
+                            not fn_name
+                            or not fn_name.isidentifier()
+                            or fn_name.startswith("_")
+                            or not isinstance(raw_arg_names, list)
+                            or not (1 <= len(raw_arg_names) <= 4)
+                            or not all(
+                                isinstance(a, str) and a.isidentifier() and not a.startswith("_")
+                                for a in raw_arg_names
+                            )
+                            or len(set(raw_arg_names)) != len(raw_arg_names)
+                            or not isinstance(raw_arg_types, list)
+                            or len(raw_arg_names) != len(raw_arg_types)
+                            or not all(isinstance(t, str) and t.strip() for t in raw_arg_types)
+                            or not isinstance(raw_examples, list)
+                            or not (1 <= len(raw_examples) <= 16)
+                        ):
+                            self._send_json(
+                                400,
+                                {
+                                    "ok": False,
+                                    "error": {
+                                        "message": "Provide valid 'preset' or custom spec ('name', 'arg_names' (1..4 unique identifiers), 'arg_types', 'return_type', 'io_examples' (1..16)).",
+                                        "type": "invalid_spec",
+                                    },
+                                },
+                            )
+                            return
+                        arg_names = tuple(raw_arg_names)
+                        arg_types = tuple(t.strip() for t in raw_arg_types)
+                        parsed_examples = []
+                        for item in raw_examples:
+                            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                                self._send_json(
+                                    400,
+                                    {"ok": False, "error": {"message": "Each io_example must be [args_list, expected].", "type": "invalid_spec"}},
+                                )
+                                return
+                            args_part, exp_part = item
+                            if not isinstance(args_part, (list, tuple)):
+                                args_part = [args_part]
+                            parsed_examples.append((tuple(args_part), exp_part))
+                        spec = SynthesisSpec(
+                            name=fn_name,
+                            arg_names=arg_names,
+                            arg_types=arg_types,
+                            return_type=return_type,
+                            io_examples=tuple(parsed_examples),
+                            allow_hashlib=bool(body.get("allow_hashlib", False)),
+                        )
 
-                synth = AutonomousPythonSynthesizer(skill_library=state.skill_library)
-                res = synth.synthesize(spec, save_to_library=save_to_library)
-                skills_count = state.skill_library.count()
-                state.homeostasis.set_learned_skills_count(skills_count)
+                    synth = AutonomousPythonSynthesizer(skill_library=state.skill_library)
+                    res = synth.synthesize(spec, save_to_library=save_to_library)
+                    skills_count = state.skill_library.count()
+                    state.homeostasis.set_learned_skills_count(skills_count)
 
-                new_surprise, _ = state.homeostasis.record_event(
-                    event_type="synthesize",
-                    session_id=session_id,
-                    summary=f"Synthesize {res.name}: ok={res.ok} eval={res.candidates_evaluated} ({res.elapsed_ms}ms)",
-                    event_surprise=0.12 if res.ok else 0.72,
-                    tcb_ok=res.ok,
-                    governor_abort=(res.governor_status == "ABORT"),
-                    receipt_sha256=res.receipt_sha256,
-                    bot_updates={
-                        "THACO-Core": (
-                            "online",
-                            f"Synth {res.name} {'OK' if res.ok else 'FAIL'} ({res.elapsed_ms}ms)",
-                        ),
-                        "Carbon": (
-                            "online",
-                            f"Zero-LLM AST synth: {skills_count} learned skills",
-                        ),
-                    },
-                )
-                artifacts_synth = state.capabilities_and_artifacts()
-                comp_synth = sum(
-                    1
-                    for k in (
-                        "v460_report_present",
-                        "v470_report_present",
-                        "v400_ckpt_present",
-                        "llmasm_bin_present",
-                        "upstream_configured",
-                    )
-                    if artifacts_synth.get(k)
-                ) / 5.0
-                skill_reuse = 1.0 if res.used_skills else min(1.0, skills_count / 8.0)
-                state.homeostasis.step_self_model(
-                    InternalState(
-                        error_rate=0.0 if res.ok else 0.85,
-                        stall_ratio=1.0 if res.governor_status == "ABORT" else 0.0,
-                        normalized_latency=min(1.0, float(res.elapsed_ms) / 5000.0),
-                        artifact_completeness=comp_synth,
-                        skill_reuse_rate=skill_reuse,
-                    ),
-                    signals=[
-                        SubsystemSignal("TCB-Gate", 0.15 if res.ok else 0.90, summary=res.name),
-                        SubsystemSignal("LoopGovernor", 0.95 if res.governor_status == "ABORT" else 0.10, summary=res.governor_status),
-                        SubsystemSignal("AutonomousCoder", 0.85 if res.ok else 0.30, summary=f"skills={skills_count}"),
-                        SubsystemSignal("Capabilities", 0.10 + 0.80 * (1.0 - comp_synth), summary="artifacts"),
-                    ],
-                )
-                self._send_json(
-                    200,
-                    {
-                        "ok": res.ok,
-                        "task_name": res.name,
-                        "preset": preset or None,
-                        "source": res.source,
-                        "ast_sha256": res.ast_sha256,
-                        "ast_nodes": res.ast_nodes,
-                        "used_skills": list(res.used_skills),
-                        "search_stats": {
-                            "candidates_evaluated": res.candidates_evaluated,
-                            "generations": res.generations,
-                            "elapsed_ms": res.elapsed_ms,
-                            "governor_status": res.governor_status,
+                    new_surprise, _ = state.homeostasis.record_event(
+                        event_type="synthesize",
+                        session_id=session_id,
+                        summary=f"Synthesize {res.name}: ok={res.ok} eval={res.candidates_evaluated} ({res.elapsed_ms}ms)",
+                        event_surprise=0.12 if res.ok else 0.72,
+                        tcb_ok=res.ok,
+                        governor_abort=(res.governor_status == "ABORT"),
+                        receipt_sha256=res.receipt_sha256,
+                        bot_updates={
+                            "THACO-Core": (
+                                "online",
+                                f"Synth {res.name} {'OK' if res.ok else 'FAIL'} ({res.elapsed_ms}ms)",
+                            ),
+                            "Carbon": (
+                                "online",
+                                f"Zero-LLM AST synth: {skills_count} learned skills",
+                            ),
                         },
-                        "learned_skills_count": skills_count,
-                        "surprise_score": new_surprise,
-                        "receipt_sha256": res.receipt_sha256,
-                        "tcb_tamper_ok": tier0["tcb_tamper_ok"],
-                        "error": res.error,
-                    },
-                )
-                return
+                    )
+                    artifacts_synth = state.capabilities_and_artifacts()
+                    comp_synth = sum(
+                        1
+                        for k in (
+                            "v460_report_present",
+                            "v470_report_present",
+                            "v400_ckpt_present",
+                            "llmasm_bin_present",
+                            "upstream_configured",
+                        )
+                        if artifacts_synth.get(k)
+                    ) / 5.0
+                    skill_reuse = 1.0 if res.used_skills else min(1.0, skills_count / 8.0)
+                    state.homeostasis.step_self_model(
+                        InternalState(
+                            error_rate=0.0 if res.ok else 0.85,
+                            stall_ratio=1.0 if res.governor_status == "ABORT" else 0.0,
+                            normalized_latency=min(1.0, float(res.elapsed_ms) / 5000.0),
+                            artifact_completeness=comp_synth,
+                            skill_reuse_rate=skill_reuse,
+                        ),
+                        signals=[
+                            SubsystemSignal("TCB-Gate", 0.15 if res.ok else 0.90, summary=res.name),
+                            SubsystemSignal("LoopGovernor", 0.95 if res.governor_status == "ABORT" else 0.10, summary=res.governor_status),
+                            SubsystemSignal("AutonomousCoder", 0.85 if res.ok else 0.30, summary=f"skills={skills_count}"),
+                            SubsystemSignal("Capabilities", 0.10 + 0.80 * (1.0 - comp_synth), summary="artifacts"),
+                        ],
+                    )
+                    self._send_json(
+                        200,
+                        {
+                            "ok": res.ok,
+                            "task_name": res.name,
+                            "preset": preset or None,
+                            "source": res.source,
+                            "ast_sha256": res.ast_sha256,
+                            "ast_nodes": res.ast_nodes,
+                            "used_skills": list(res.used_skills),
+                            "search_stats": {
+                                "candidates_evaluated": res.candidates_evaluated,
+                                "generations": res.generations,
+                                "elapsed_ms": res.elapsed_ms,
+                                "governor_status": res.governor_status,
+                                "instinct_hit": res.instinct_hit,
+                            },
+                            "learned_skills_count": skills_count,
+                            "surprise_score": new_surprise,
+                            "receipt_sha256": res.receipt_sha256,
+                            "tcb_tamper_ok": tier0["tcb_tamper_ok"],
+                            "error": res.error,
+                        },
+                    )
+                    return
+                finally:
+                    with state._synthesis_lock:
+                        state.in_flight_synthesis = max(0, state.in_flight_synthesis - 1)
+                    state._synthesis_semaphore.release()
 
             if path == "/v1/thaco/verify":
                 from types import SimpleNamespace
